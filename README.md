@@ -81,7 +81,9 @@ To cut a release, bump the version in all three files, commit, then:
 git tag v0.2.0 && git push origin main v0.2.0
 ```
 
-The release job needs **Settings → Actions → General → Workflow permissions → Read and write** (or the
+Every action is pinned to a commit SHA (Renovate keeps the pins current), workflows are read-only by
+default, and the release build uses no cache. The release job needs **Settings → Actions → General →
+Workflow permissions → Read and write** (or the
 default token with `contents: write`, which the workflow requests). Builds aren't code-signed, so Windows
 SmartScreen will warn on first run.
 
