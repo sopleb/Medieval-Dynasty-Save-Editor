@@ -46,6 +46,9 @@ cd src-tauri && MD_SAVES=/path/to/SaveGames cargo test   # tests; the real-save 
 pnpm tauri build        # release bundle
 ```
 
+Or with make: `make` builds `dist/reeve`, `make bundle` also copies this OS's installers into `dist/`,
+`make test`, `make dev`, `make clean`.
+
 ## Layout
 
 | Path | What |
