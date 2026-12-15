@@ -13,6 +13,7 @@
   import Inventory from '$lib/pages/Inventory.svelte';
   import Village from '$lib/pages/Village.svelte';
   import Storage from '$lib/pages/Storage.svelte';
+  import People from '$lib/pages/People.svelte';
   import Rules from '$lib/pages/Rules.svelte';
   import Values from '$lib/pages/Values.svelte';
   import SaveBackups from '$lib/pages/SaveBackups.svelte';
@@ -22,6 +23,7 @@
     skills: Skills,
     inventory: Inventory,
     village: Village,
+    people: People,
     storage: Storage,
     rules: Rules,
     values: Values,

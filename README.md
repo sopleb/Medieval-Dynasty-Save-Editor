@@ -14,6 +14,7 @@ and for the village:
 
 - dynasty reputation, the four technology point totals, the calendar
 - resource and food storage
+- relationships: every NPC with family links, affection per player, and mood
 - the world's custom difficulty (XP and technology gain, days per season, damage, wear, switches)
 - **anything else** on the All values page: every property in the file, searchable and editable
 

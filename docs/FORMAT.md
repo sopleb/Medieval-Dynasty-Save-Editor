@@ -85,3 +85,25 @@ Reeve falls back to the highest condition on that id in other villages' stock, w
 
 Coins are an ordinary `Coin` stack, but the count is in **tenths**: `Coin 6890` is 689.0 coins in game
 (confirmed in game). Other items count whole units.
+
+## NPCs (`NPCs`, `ST_SAVE_NPC[]`)
+
+| Member | Type | Meaning |
+| --- | --- | --- |
+| `NPC_ID` | Str | `NPC_G_…` / `NPC_M_…`; family fields refer to these |
+| `Name` | Text | |
+| `Sex` | Byte | 0 male, 1 female |
+| `Age` | Float | |
+| `Ownership` | Byte | 0 your village, 1 no village, 3–7 other villages (same numbers as item ownership) |
+| `Mood` | Float | 0 to about 13 in the saves seen; scale *unverified* |
+| `Affection` | Int | Single-player affection |
+| `CoopAffections` | Int[] | Multiplayer affection, parallel to `Dialogue.InteractedNetIDs` |
+| `Dialogue.InteractedNetIDs` | Str[] | Player net IDs, `<steamid>_+_|<eos id>`; also in top-level `PlayerUniqueNetIDs` |
+| `Dialogue.CoopTalkChAffection`, `Dialogue.CoopSmallTalks` | Float[], Int[] | Also parallel to the net IDs (always the same length in the saves seen) |
+| `PartnerID`, `MomID`, `DadID`, `SiblingsID`, `ChildrenID` | Str / Str[] | Family, by `NPC_ID`; partners point at each other |
+| `PossHusband` | `ST_MatchingNPC[]` | Marriage candidates: `NPC_ID` and a 0..1 match score |
+| `IsPregnant`, `TimeBirth`, `BabyChance`, `HasInfant` | | Pregnancy |
+| `IsStoryNPC`, `Vendor` | Bool | |
+
+Reeve edits affection (adding a player's entry to all four parallel lists when they have none) and mood.
+Marriages and children are read-only.

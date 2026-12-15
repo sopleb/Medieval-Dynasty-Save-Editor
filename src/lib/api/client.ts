@@ -3,7 +3,7 @@
 // ./mock.ts, an in-memory backend with a made-up village.
 
 import { invoke as tauriInvoke } from '@tauri-apps/api/core';
-import type { AppStatus, BackupEntry, CatalogItem, Hit, ListKey, SaveResult, SaveSlot, SaveView, Seg, TreeNode, WatchEvent } from './types';
+import type { AppStatus, BackupEntry, CatalogItem, Relations, Hit, ListKey, SaveResult, SaveSlot, SaveView, Seg, TreeNode, WatchEvent } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -45,6 +45,9 @@ export const api = {
   clearStolen: (list: ListKey) => call<SaveView>('clear_stolen', { list }),
   addItem: (list: ListKey, id: string, count: number) => call<SaveView>('add_item', { list, id, count }),
   removeItem: (list: ListKey, index: number) => call<SaveView>('remove_item', { list, index }),
+  relations: () => call<Relations>('relations'),
+  setAffection: (npc: number, netId: string | null, value: number) => call<SaveView>('set_affection', { npc, netId, value }),
+  setMood: (npc: number, value: number) => call<SaveView>('set_mood', { npc, value }),
   setReputation: (value: number) => call<SaveView>('set_reputation', { value }),
   setTechnology: (slot: number, value: number) => call<SaveView>('set_technology', { slot, value }),
   setTime: (field: 'year' | 'day' | 'hour' | 'minute', value: number) => call<SaveView>('set_time', { field, value }),

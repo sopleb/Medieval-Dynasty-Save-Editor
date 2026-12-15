@@ -177,6 +177,23 @@ pub async fn remove_item(state: St<'_>, list: ListKey, index: usize) -> Result<S
 }
 
 #[tauri::command]
+pub async fn relations(state: St<'_>) -> Result<crate::relations::Relations> {
+    let accounts = discovery::local_steam_accounts();
+    let mut g = lock(&state)?;
+    Ok(crate::relations::relations(&session(&mut g)?.gvas, &accounts))
+}
+
+#[tauri::command]
+pub async fn set_affection(state: St<'_>, npc: usize, net_id: Option<String>, value: i32) -> Result<SaveView> {
+    edit(&state, |s| s.set_affection(npc, net_id.as_deref(), value))
+}
+
+#[tauri::command]
+pub async fn set_mood(state: St<'_>, npc: usize, value: f32) -> Result<SaveView> {
+    edit(&state, |s| s.set_mood(npc, value))
+}
+
+#[tauri::command]
 pub async fn set_reputation(state: St<'_>, value: i64) -> Result<SaveView> {
     edit(&state, |s| s.set_reputation(value))
 }

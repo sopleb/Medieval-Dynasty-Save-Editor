@@ -3,7 +3,7 @@
 import { api, onWatch } from './api/client';
 import type { AppStatus, BackupEntry, CatalogItem, SaveSlot, SaveView, WatchEvent } from './api/types';
 
-export type PageId = 'saves' | 'character' | 'skills' | 'inventory' | 'village' | 'storage' | 'rules' | 'values' | 'save';
+export type PageId = 'saves' | 'character' | 'skills' | 'inventory' | 'village' | 'people' | 'storage' | 'rules' | 'values' | 'save';
 export type Group = 'WORLD' | 'PLAYER' | 'VILLAGE' | 'DATA' | 'WRITE';
 
 export interface PageDef {
@@ -21,10 +21,11 @@ export const PAGES: PageDef[] = [
   { id: 'skills', n: '03', title: 'Skills', group: 'PLAYER' },
   { id: 'inventory', n: '04', title: 'Inventory', group: 'PLAYER' },
   { id: 'village', n: '05', title: 'Village', group: 'VILLAGE' },
-  { id: 'storage', n: '06', title: 'Storage', group: 'VILLAGE' },
-  { id: 'rules', n: '07', title: 'World rules', group: 'VILLAGE' },
-  { id: 'values', n: '08', title: 'All values', group: 'DATA' },
-  { id: 'save', n: '09', title: 'Save & backups', group: 'WRITE' }
+  { id: 'people', n: '06', title: 'Relationships', group: 'VILLAGE' },
+  { id: 'storage', n: '07', title: 'Storage', group: 'VILLAGE' },
+  { id: 'rules', n: '08', title: 'World rules', group: 'VILLAGE' },
+  { id: 'values', n: '09', title: 'All values', group: 'DATA' },
+  { id: 'save', n: '10', title: 'Save & backups', group: 'WRITE' }
 ];
 
 export interface Toast {

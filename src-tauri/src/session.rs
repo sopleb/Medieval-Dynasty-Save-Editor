@@ -533,6 +533,29 @@ impl Session {
         )
     }
 
+    /// Affection of NPC `npc` toward a player (`net_id`), or the single-player value when `None`.
+    pub fn set_affection(&mut self, npc: usize, net_id: Option<&str>, value: i32) -> Result<()> {
+        let sets = crate::relations::affection_sets(&self.gvas, npc, net_id, value)?;
+        let name = crate::relations::npc_name(&self.gvas, npc);
+        let v = value.clamp(0, crate::relations::AFFECTION_MAX);
+        let key = format!("aff.{npc}.{}", net_id.unwrap_or("sp"));
+        self.apply(format!("{name}: affection {v}"), Some(key), sets)
+    }
+
+    pub fn set_mood(&mut self, npc: usize, value: f32) -> Result<()> {
+        if !value.is_finite() {
+            return Err("Mood must be a number.".into());
+        }
+        let v = value.clamp(0.0, crate::relations::MOOD_MAX);
+        let path = crate::relations::npc_path(&self.gvas, npc, &["Mood"])?;
+        let name = crate::relations::npc_name(&self.gvas, npc);
+        self.apply(
+            format!("{name}: mood {v}"),
+            Some(format!("mood.{npc}")),
+            vec![(path, Value::Float(v))],
+        )
+    }
+
     pub fn set_reputation(&mut self, value: i64) -> Result<()> {
         let v = value.clamp(0, i32::MAX as i64) as i32;
         let path = model::top_path(&self.gvas, &["DynastyReputation"])?;
@@ -720,6 +743,7 @@ mod tests {
         );
         assert_eq!(v.players[0].skills[0].level, lv);
         assert_eq!(v.village.reputation, Some(99999));
+        assert!(v.village.villagers < 50, "only your own villagers: {}", v.village.villagers);
 
         // The edited tree writes, reparses and keeps the edits; everything else is untouched.
         let out = s.build();

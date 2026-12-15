@@ -171,4 +171,45 @@ export interface BackupEntry {
   reputation: number | null;
 }
 
+export interface PlayerRef {
+  netId: string;
+  steamId: string;
+  label: string;
+}
+
+export interface NpcRef {
+  index: number;
+  name: string;
+}
+
+export interface Npc {
+  index: number;
+  id: string;
+  name: string;
+  female: boolean;
+  age: number;
+  /** 0 your village, 1 no village, 3+ other villages. */
+  village: number;
+  mood: number;
+  /** Single-player affection. */
+  affection: number;
+  /** Multiplayer affection by player net id; absent = never talked. */
+  coop: Record<string, number>;
+  partner: NpcRef | null;
+  mother: NpcRef | null;
+  father: NpcRef | null;
+  siblings: NpcRef[];
+  children: NpcRef[];
+  candidates: { npc: NpcRef; matchScore: number }[];
+  pregnant: boolean;
+  story: boolean;
+  vendor: boolean;
+}
+
+export interface Relations {
+  multiplayer: boolean;
+  players: PlayerRef[];
+  npcs: Npc[];
+}
+
 export type WatchEvent = { kind: 'reloaded'; view: SaveView } | { kind: 'conflict'; path: string; pending: number };

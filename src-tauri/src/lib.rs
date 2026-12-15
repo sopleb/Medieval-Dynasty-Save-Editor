@@ -5,6 +5,7 @@ pub mod gvas;
 pub mod model;
 pub mod persist;
 pub mod process;
+pub mod relations;
 pub mod session;
 pub mod tree;
 pub mod watch;
@@ -57,6 +58,9 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>, app_data: Option<PathBuf>) -
             commands::repair_all,
             commands::clear_stolen,
             commands::remove_item,
+            commands::relations,
+            commands::set_affection,
+            commands::set_mood,
             commands::set_reputation,
             commands::set_technology,
             commands::set_time,

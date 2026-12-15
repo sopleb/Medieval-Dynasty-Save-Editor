@@ -5,7 +5,7 @@
 //  ships. It holds one made-up village with undo/redo and a pending-changes list.
 // ============================================================================
 
-import type { AppStatus, BackupEntry, CatalogItem, Hit, Item, ListKey, Player, SaveResult, SaveSlot, SaveView, Seg, TreeNode } from './types';
+import type { AppStatus, BackupEntry, CatalogItem, Npc, Relations, Hit, Item, ListKey, Player, SaveResult, SaveSlot, SaveView, Seg, TreeNode } from './types';
 
 const now = Date.now();
 
@@ -21,6 +21,53 @@ const cat = (id: string, name: string, category: string, full: number | null, du
   durability,
   freshness: category === 'Consumable'
 });
+const P1 = '76561198000000001_+_|00a1';
+const P2 = '76561198000000002_+_|00b2';
+const npc = (index: number, name: string, female: boolean, age: number, village: number, coop: Record<string, number> = {}): Npc => ({
+  index,
+  id: `NPC_${index}`,
+  name,
+  female,
+  age,
+  village,
+  mood: (index * 3.7) % 13,
+  affection: 0,
+  coop,
+  partner: null,
+  mother: null,
+  father: null,
+  siblings: [],
+  children: [],
+  candidates: [],
+  pregnant: false,
+  story: false,
+  vendor: false
+});
+const npcs: Npc[] = [
+  npc(0, 'Matylda', true, 27, 0, { [P1]: 36 }),
+  npc(1, 'Bolelut', false, 24, 0, { [P1]: 36, [P2]: 12 }),
+  npc(2, 'Poznan', false, 20, 1, { [P1]: 20 }),
+  npc(3, 'Ludomila', true, 27, 3),
+  npc(4, 'Bogudan', false, 31, 3),
+  npc(5, 'Jarek', false, 6, 3),
+  npc(6, 'Dobroniega', true, 22, 0)
+];
+npcs[3].partner = { index: 4, name: 'Bogudan' };
+npcs[4].partner = { index: 3, name: 'Ludomila' };
+npcs[3].children = npcs[4].children = [{ index: 5, name: 'Jarek' }];
+npcs[5].mother = { index: 3, name: 'Ludomila' };
+npcs[5].father = { index: 4, name: 'Bogudan' };
+npcs[0].candidates = [{ npc: { index: 1, name: 'Bolelut' }, matchScore: 0.48 }];
+npcs[3].pregnant = true;
+const relations = (): Relations => ({
+  multiplayer: true,
+  players: [
+    { netId: P1, steamId: '76561198000000001', label: 'Wenzel' },
+    { netId: P2, steamId: '76561198000000002', label: 'Player …0002' }
+  ],
+  npcs: structuredClone(npcs)
+});
+
 const CATALOG: CatalogItem[] = [
   cat('Shirt_A', 'Linen Shirt', 'Clothes', 1000, true),
   cat('SimpleShoes', 'Simple Shoes', 'Clothes', 200, true),
@@ -259,6 +306,15 @@ export async function handle(cmd: string, a: Record<string, any>): Promise<unkno
   switch (cmd) {
     case 'app_status':
       return { version: '0.1.0-dev', gameRunning: false, backupDir: '/home/you/.local/share/com.sopleb.reeve/backups', saveDirs: [PATH] } satisfies AppStatus;
+    case 'relations':
+      return relations();
+    case 'set_affection':
+      return change(`${npcs[a.npc].name}: affection ${a.value}`, `aff.${a.npc}.${a.netId}`, () => {
+        if (a.netId) npcs[a.npc].coop[a.netId] = Math.max(0, Math.min(100, a.value));
+        else npcs[a.npc].affection = a.value;
+      });
+    case 'set_mood':
+      return change(`${npcs[a.npc].name}: mood ${a.value}`, `mood.${a.npc}`, () => (npcs[a.npc].mood = a.value));
     case 'item_catalog':
       return CATALOG;
     case 'list_saves':

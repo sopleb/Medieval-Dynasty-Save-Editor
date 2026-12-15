@@ -69,6 +69,25 @@ fn steam_roots() -> Vec<PathBuf> {
         .collect()
 }
 
+/// Steam accounts in `loginusers.vdf`: Steam ID → persona name.
+pub fn steam_accounts_in(vdf: &str) -> Vec<(String, String)> {
+    let Ok(re) = regex::Regex::new(r#""(7656\d{13})"\s*\{[^}]*?"PersonaName"\s+"([^"]*)""#) else {
+        return Vec::new();
+    };
+    re.captures_iter(vdf).map(|c| (c[1].to_string(), c[2].to_string())).collect()
+}
+
+/// Steam accounts that have logged in on this machine, for naming players in a multiplayer save.
+pub fn local_steam_accounts() -> std::collections::HashMap<String, String> {
+    let mut out = std::collections::HashMap::new();
+    for root in steam_roots() {
+        if let Ok(vdf) = fs::read_to_string(root.join("config/loginusers.vdf")) {
+            out.extend(steam_accounts_in(&vdf));
+        }
+    }
+    out
+}
+
 /// Library paths listed in `libraryfolders.vdf`.
 pub fn library_paths(vdf: &str) -> Vec<PathBuf> {
     let Ok(re) = regex::Regex::new(r#""path"\s+"([^"]*)""#) else {
@@ -182,6 +201,12 @@ mod tests {
         assert!(is_world_save("Autosave1_Ox.sav"));
         assert!(!is_world_save("Autosave1_Ox_Label.sav"));
         assert!(!is_world_save("steam_autocloud.vdf"));
+    }
+
+    #[test]
+    fn parses_steam_accounts() {
+        let vdf = "\"users\"\n{\n\t\"76561198000000001\"\n\t{\n\t\t\"AccountName\"\t\"a\"\n\t\t\"PersonaName\"\t\"Ana\"\n\t}\n}";
+        assert_eq!(steam_accounts_in(vdf), vec![("76561198000000001".to_string(), "Ana".to_string())]);
     }
 
     #[test]

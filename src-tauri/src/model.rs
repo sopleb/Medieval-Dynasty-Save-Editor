@@ -178,7 +178,7 @@ pub struct Village {
 
 // ---------- reading ----------
 
-fn get_short<'a>(props: &'a [Prop], short: &str) -> Option<&'a Value> {
+pub(crate) fn get_short<'a>(props: &'a [Prop], short: &str) -> Option<&'a Value> {
     find_short(props, short).map(|p| &p.value)
 }
 
@@ -195,14 +195,14 @@ fn as_f64(v: &Value) -> Option<f64> {
     })
 }
 
-fn int(props: &[Prop], short: &str) -> Option<i32> {
+pub(crate) fn int(props: &[Prop], short: &str) -> Option<i32> {
     match get_short(props, short)? {
         Value::Int(x) => Some(*x),
         _ => None,
     }
 }
 
-fn float(props: &[Prop], short: &str) -> Option<f32> {
+pub(crate) fn float(props: &[Prop], short: &str) -> Option<f32> {
     match get_short(props, short)? {
         Value::Float(x) => Some(*x),
         _ => None,
@@ -338,7 +338,7 @@ pub fn player_list(g: &Gvas) -> Vec<&[Prop]> {
     }
 }
 
-fn text_of(v: Option<&Value>) -> String {
+pub(crate) fn text_of(v: Option<&Value>) -> String {
     match v {
         Some(Value::Text(t)) => t.display().unwrap_or("").to_string(),
         Some(Value::Str(s)) => s.s.clone(),
@@ -458,7 +458,15 @@ pub fn village_with(g: &Gvas, fulls: &Fulls) -> Village {
         technology,
         time,
         settings,
-        villagers: count_of(g, "NPCs"),
+        villagers: match g.get(&[Seg::Name("NPCs".into())]) {
+            // Only your own village's people (ownership 0), not every NPC in the world.
+            Some(Value::Array { items, .. }) => items
+                .iter()
+                .filter_map(props_of)
+                .filter(|n| matches!(get_short(n, "Ownership"), Some(Value::Byte(0))))
+                .count(),
+            _ => 0,
+        },
         buildings: count_of(g, "Buildings"),
         animals: count_of(g, "Animals"),
         resource_storage: get_short(top, RESOURCE_STORAGE).and_then(|v| items_of(v, false, fulls)),

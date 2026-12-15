@@ -20,6 +20,8 @@
         return p ? String(p.inventory.length) : '';
       case 'village':
         return v.village.reputation === null ? '' : fmt(v.village.reputation);
+      case 'people':
+        return String(v.village.villagers);
       case 'storage':
         return String((v.village.resourceStorage?.length ?? 0) + (v.village.foodStorage?.length ?? 0));
       case 'rules':
