@@ -130,6 +130,12 @@ fn dialogue(props: &[Prop]) -> &[Prop] {
     get_short(props, "Dialogue").and_then(props_of).unwrap_or(&[])
 }
 
+/// The last `n` characters (not bytes: the id comes from the save and may hold any text).
+fn last_chars(s: &str, n: usize) -> String {
+    let skip = s.chars().count().saturating_sub(n);
+    s.chars().skip(skip).collect()
+}
+
 fn steam_part(net_id: &str) -> String {
     net_id.split("_+_").next().unwrap_or(net_id).to_string()
 }
@@ -175,7 +181,7 @@ pub fn relations(g: &Gvas, accounts: &HashMap<String, String>) -> Relations {
             let label = accounts
                 .get(&steam_id)
                 .cloned()
-                .unwrap_or_else(|| format!("Player …{}", &steam_id[steam_id.len().saturating_sub(4)..]));
+                .unwrap_or_else(|| format!("Player …{}", last_chars(&steam_id, 4)));
             PlayerRef { net_id, steam_id, label }
         })
         .collect();
@@ -335,6 +341,13 @@ mod tests {
         let dir = std::env::var_os("MD_SAVES")?;
         let p = PathBuf::from(dir).join("Autosave1_Ox.sav");
         Session::from_bytes(&p, std::fs::read(&p).ok()?).ok()
+    }
+
+    #[test]
+    fn last_chars_is_char_safe() {
+        assert_eq!(last_chars("76561198193721350", 4), "1350");
+        assert_eq!(last_chars("ab", 4), "ab");
+        assert_eq!(last_chars("Łódź€€", 4), "dź€€");
     }
 
     #[test]
