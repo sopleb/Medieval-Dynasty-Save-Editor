@@ -151,10 +151,15 @@ pub fn run(out: &Path) -> bool {
 /// Copies a save to a temp folder, edits it through the normal session, saves it with a backup
 /// into a temp app data folder, and checks everything reads back. The original is only read.
 fn write_test(original: &Path) -> Result<String, String> {
-    let root = std::env::temp_dir().join(format!("reeve-selftest-{}", std::process::id()));
+    // A fresh, randomly named, owner-only folder (never a predictable path in the shared temp dir).
+    let dir = tempfile::Builder::new()
+        .prefix("reeve-selftest-")
+        .tempdir()
+        .map_err(|e| format!("temp folder: {e}"))?;
+    let root = dir.path();
     let saves = root.join("SaveGames");
     let app_data = root.join("appdata");
-    std::fs::create_dir_all(&saves).map_err(|e| format!("temp folder: {e}"))?;
+    std::fs::create_dir(&saves).map_err(|e| format!("temp folder: {e}"))?;
     let result = (|| {
         let file = original.file_name().ok_or("save has no file name")?;
         let copy = saves.join(file);
@@ -196,6 +201,6 @@ fn write_test(original: &Path) -> Result<String, String> {
             persist::list_backups(&app_data, &copy).len()
         ))
     })();
-    let _ = std::fs::remove_dir_all(&root);
+    drop(dir); // removes the folder
     result
 }

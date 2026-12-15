@@ -23,12 +23,10 @@ sysinfo = "0.39"
 regex = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "7"
+tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
-
-[dev-dependencies]
-tempfile = "3"
 
 [profile.release]
 codegen-units = 1
