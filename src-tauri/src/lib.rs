@@ -6,6 +6,7 @@ pub mod model;
 pub mod persist;
 pub mod process;
 pub mod relations;
+pub mod selftest;
 pub mod session;
 pub mod tree;
 pub mod watch;
