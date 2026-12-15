@@ -265,8 +265,8 @@ pub async fn list_backups(state: St<'_>, path: String) -> Result<Vec<BackupEntry
 pub async fn restore_backup(state: St<'_>, backup_path: String) -> Result<SaveView> {
     let app_data = lock(&state)?.app_data.clone();
     let p = PathBuf::from(&backup_path);
-    let root = std::fs::canonicalize(persist::backups_root(&app_data)).map_err(|_| "There are no backups yet.".to_string())?;
-    let canon = std::fs::canonicalize(&p).map_err(|e| format!("Couldn't open the backup: {e}."))?;
+    let root = crate::discovery::canon(&persist::backups_root(&app_data)).map_err(|_| "There are no backups yet.".to_string())?;
+    let canon = crate::discovery::canon(&p).map_err(|e| format!("Couldn't open the backup: {e}."))?;
     if !canon.starts_with(&root) {
         return Err("That file isn't one of Reeve's backups.".into());
     }

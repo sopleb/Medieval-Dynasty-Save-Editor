@@ -54,17 +54,55 @@ pub fn is_world_save(name: &str) -> bool {
     l.ends_with(".sav") && !l.ends_with("_label.sav")
 }
 
+/// `base` joined with a `/`-separated relative path, using the platform's separator.
+pub fn join(base: &Path, rel: &str) -> PathBuf {
+    rel.split('/').filter(|s| !s.is_empty()).fold(base.to_path_buf(), |p, s| p.join(s))
+}
+
+/// `fs::canonicalize` without Windows' `\\?\` verbatim prefix, which other programs (and people)
+/// don't expect to see.
+pub fn canon(p: &Path) -> std::io::Result<PathBuf> {
+    let c = fs::canonicalize(p)?;
+    #[cfg(windows)]
+    {
+        let s = c.to_string_lossy();
+        if let Some(rest) = s.strip_prefix(r"\\?\")
+            && rest.as_bytes().get(1) == Some(&b':')
+        {
+            return Ok(PathBuf::from(rest));
+        }
+    }
+    Ok(c)
+}
+
 fn steam_roots() -> Vec<PathBuf> {
     let mut c: Vec<PathBuf> = Vec::new();
+    #[cfg(windows)]
+    {
+        use winreg::RegKey;
+        use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+        if let Ok(k) = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Valve\Steam")
+            && let Ok(p) = k.get_value::<String, _>("SteamPath")
+        {
+            c.push(PathBuf::from(p));
+        }
+        if let Ok(k) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\WOW6432Node\Valve\Steam")
+            && let Ok(p) = k.get_value::<String, _>("InstallPath")
+        {
+            c.push(PathBuf::from(p));
+        }
+        c.push(PathBuf::from(r"C:\Program Files (x86)\Steam"));
+    }
+    #[cfg(not(windows))]
     if let Some(home) = dirs::home_dir() {
-        c.push(home.join(".steam/steam"));
-        c.push(home.join(".steam/root"));
-        c.push(home.join(".local/share/Steam"));
-        c.push(home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"));
+        c.push(join(&home, ".steam/steam"));
+        c.push(join(&home, ".steam/root"));
+        c.push(join(&home, ".local/share/Steam"));
+        c.push(join(&home, ".var/app/com.valvesoftware.Steam/.local/share/Steam"));
     }
     let mut seen = HashSet::new();
     c.into_iter()
-        .filter_map(|p| fs::canonicalize(&p).ok())
+        .filter_map(|p| canon(&p).ok())
         .filter(|p| p.is_dir() && seen.insert(p.clone()))
         .collect()
 }
@@ -81,7 +119,7 @@ pub fn steam_accounts_in(vdf: &str) -> Vec<(String, String)> {
 pub fn local_steam_accounts() -> std::collections::HashMap<String, String> {
     let mut out = std::collections::HashMap::new();
     for root in steam_roots() {
-        if let Ok(vdf) = fs::read_to_string(root.join("config/loginusers.vdf")) {
+        if let Ok(vdf) = fs::read_to_string(join(&root, "config/loginusers.vdf")) {
             out.extend(steam_accounts_in(&vdf));
         }
     }
@@ -102,26 +140,30 @@ pub fn library_paths(vdf: &str) -> Vec<PathBuf> {
 /// Save folders that exist, with where they came from.
 pub fn save_dirs() -> Vec<(SaveSource, PathBuf)> {
     let mut out = Vec::new();
+    // Windows: %LOCALAPPDATA%\Medieval_Dynasty\Saved\SaveGames.
     if cfg!(windows)
         && let Some(local) = dirs::data_local_dir()
     {
-        out.push((SaveSource::Local, local.join(SAVE_SUBDIR)));
+        out.push((SaveSource::Local, join(&local, SAVE_SUBDIR)));
+    }
+    // Linux: the Proton prefix in every Steam library.
+    if cfg!(windows) {
+        return out.into_iter().filter(|(_, d)| d.is_dir()).collect();
     }
     let mut libs: Vec<PathBuf> = Vec::new();
     for root in steam_roots() {
         libs.push(root.clone());
-        if let Ok(vdf) = fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {
+        if let Ok(vdf) = fs::read_to_string(join(&root, "steamapps/libraryfolders.vdf")) {
             libs.extend(library_paths(&vdf));
         }
     }
     let mut seen = HashSet::new();
     for lib in libs {
-        let dir = lib
-            .join("steamapps/compatdata")
-            .join(APP_ID)
-            .join("pfx/drive_c/users/steamuser/AppData/Local")
-            .join(SAVE_SUBDIR);
-        if let Ok(c) = fs::canonicalize(&dir)
+        let dir = join(
+            &join(&join(&lib, "steamapps/compatdata"), APP_ID),
+            &format!("pfx/drive_c/users/steamuser/AppData/Local/{SAVE_SUBDIR}"),
+        );
+        if let Ok(c) = canon(&dir)
             && seen.insert(c.clone())
         {
             out.push((SaveSource::Proton, c));
@@ -201,6 +243,12 @@ mod tests {
         assert!(is_world_save("Autosave1_Ox.sav"));
         assert!(!is_world_save("Autosave1_Ox_Label.sav"));
         assert!(!is_world_save("steam_autocloud.vdf"));
+    }
+
+    #[test]
+    fn joins_with_platform_separators() {
+        let p = join(Path::new("base"), "a/b//c");
+        assert_eq!(p, Path::new("base").join("a").join("b").join("c"));
     }
 
     #[test]

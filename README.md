@@ -37,6 +37,18 @@ when you have pending edits.
 **Multiplayer:** the host's world save holds every player's character. Edit the host's save on the host's
 computer.
 
+## Windows and Linux
+
+Reeve runs on both. It finds saves in `%LOCALAPPDATA%\Medieval_Dynasty\Saved\SaveGames` on Windows, and in the
+Proton prefix of every Steam library on Linux. Steam (for naming multiplayer players) is found through the
+registry on Windows. The Windows build needs the WebView2 runtime, which Windows 10 and 11 already have.
+Saves from the Xbox / Game Pass version are stored differently and aren't supported.
+
+- **Build for Windows on Linux:** `make windows` → `dist/reeve.exe` (needs `cargo-xwin`, clang and lld, and
+  `rustup target add x86_64-pc-windows-msvc` once).
+- **Build on Windows:** `.\build.ps1` → `dist\reeve.exe`; `.\build.ps1 -Bundle` also makes the `.msi` and setup
+  `.exe` installers. Needs Rust (MSVC toolchain), Node 22+ and pnpm.
+
 ## Develop
 
 Requirements: Rust (stable), Node 22+, pnpm, and the [Tauri 2 prerequisites](https://tauri.app/start/prerequisites/).
@@ -50,8 +62,8 @@ cd src-tauri && MD_SAVES=/path/to/SaveGames cargo test   # tests; the real-save 
 pnpm tauri build        # release bundle
 ```
 
-Or with make: `make` builds `dist/reeve`, `make bundle` also copies this OS's installers into `dist/`,
-`make test`, `make dev`, `make clean`.
+Or with make: `make` builds `dist/reeve`, `make windows` builds `dist/reeve.exe`, `make bundle` also copies
+this OS's installers into `dist/`, `make test`, `make dev`, `make clean`.
 
 ## Item table
 

@@ -57,7 +57,7 @@ fn file_name(p: &Path) -> String {
 /// Copies the original bytes to `<app_data>/backups/<stem>/<file>.<YYYYMMDD-HHMMSS>.sav`.
 pub fn write_backup(app_data: &Path, save: &Path, bytes: &[u8]) -> Result<PathBuf> {
     let dir = backup_folder(app_data, save);
-    if let (Ok(a), Some(Ok(b))) = (fs::canonicalize(app_data), save.parent().map(fs::canonicalize))
+    if let (Ok(a), Some(Ok(b))) = (crate::discovery::canon(app_data), save.parent().map(crate::discovery::canon))
         && a.starts_with(&b)
     {
         return Err("Refusing to put backups inside the game's save folder.".into());
