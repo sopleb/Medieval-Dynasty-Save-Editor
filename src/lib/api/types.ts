@@ -45,7 +45,10 @@ export interface Skill {
 export interface Item {
   index: number;
   id: string;
+  /** As stored; the game shows count / unit. */
   count: number;
+  /** Stored units per item: 10 for coins (kept in tenths), else 1. */
+  unit: number;
   /** 0–1000 */
   condition: number | null;
   equipped: boolean;
@@ -58,6 +61,7 @@ export interface Player {
   id: string;
   sex: string;
   age: number;
+  /** In game coins (689.0), not the stored tenths. */
   coins: number;
   stats: Stat[];
   skills: Skill[];

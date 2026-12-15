@@ -8,7 +8,7 @@ Linux). You can edit, per player:
 
 - name, coins, health / stamina / food / water
 - the six skills: level, XP, unspent points, talent ranks
-- inventory: count, condition, add, remove, raw line edit
+- inventory: count, condition, repair all, add, remove, raw line edit
 
 and for the village:
 
@@ -19,19 +19,22 @@ and for the village:
 
 Nothing is written until you press **Save**. Before every write Reeve:
 
-1. refuses while the game is running,
-2. checks the file has not changed since you opened it,
-3. rebuilds the save and checks it reads back the same,
-4. backs up the original into its own app data folder,
-5. writes atomically and reads the result back to verify it.
+1. checks the file has not changed since you opened it (the game saving in between blocks the write),
+2. rebuilds the save and checks it reads back the same,
+3. backs up the original into its own app data folder,
+4. writes atomically and reads the result back to verify it.
+
+Saving while the game is running is allowed: Medieval Dynasty only touches the file when it saves, so you
+can edit, save, and load the save from the game's menu. Don't let the game save over it before you load it.
+
+Coins are stored in tenths (`Coin 6890` is 689.0 in game). Reeve shows and edits them as the game does.
 
 A save is only opened for editing if Reeve can rebuild it byte for byte, so values it doesn't model are
 kept exactly. If the game rewrites the open save, Reeve reloads it, or blocks saving and asks you to reload
 when you have pending edits.
 
-**Multiplayer:** the host's world save holds every player's character. Edit the host's save, with the game
-closed on the host's computer. **Steam Cloud** syncs the save folder, so close the game, edit, save, then
-start the game.
+**Multiplayer:** the host's world save holds every player's character. Edit the host's save on the host's
+computer.
 
 ## Develop
 

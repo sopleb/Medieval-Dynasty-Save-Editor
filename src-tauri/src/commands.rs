@@ -124,7 +124,7 @@ pub async fn set_talent(state: St<'_>, player: usize, code: String, slot: usize,
 }
 
 #[tauri::command]
-pub async fn set_coins(state: St<'_>, player: usize, coins: i64) -> Result<SaveView> {
+pub async fn set_coins(state: St<'_>, player: usize, coins: f64) -> Result<SaveView> {
     edit(&state, |s| s.set_coins(player, coins))
 }
 
@@ -138,6 +138,16 @@ pub async fn edit_item(
     line: Option<String>,
 ) -> Result<SaveView> {
     edit(&state, |s| s.edit_item(list, index, count, condition, line))
+}
+
+#[tauri::command]
+pub async fn repair_all(state: St<'_>, list: ListKey) -> Result<SaveView> {
+    edit(&state, |s| {
+        if s.repair_all(list)? == 0 {
+            return Err("Everything is already at 100%.".into());
+        }
+        Ok(())
+    })
 }
 
 #[tauri::command]
@@ -207,10 +217,9 @@ pub async fn discard(state: St<'_>) -> Result<SaveView> {
 
 #[tauri::command]
 pub async fn save(state: St<'_>) -> Result<SaveResult> {
-    let running = process::game_running();
     let mut g = lock(&state)?;
     let app_data = g.app_data.clone();
-    persist::save(session(&mut g)?, &app_data, running)
+    persist::save(session(&mut g)?, &app_data)
 }
 
 #[tauri::command]

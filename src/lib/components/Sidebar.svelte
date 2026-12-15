@@ -57,7 +57,7 @@
       {#if p}<span class="fp-of">{p.name}</span>{/if}
     </div>
     <div class="fp num">
-      {#if p}<Num value={p.coins} />{:else}<span class="dim">0</span>{/if}
+      {#if p}<Num value={p.coins} decimals={1} />{:else}<span class="dim">0</span>{/if}
     </div>
     <div class="rule"></div>
     <button
@@ -65,7 +65,6 @@
       class:live={app.pending > 0 && !v?.diskChanged}
       disabled={!v || app.pending === 0 || v.diskChanged}
       onclick={() => (app.page === 'save' ? app.save() : app.go('save'))}
-      title={app.status?.gameRunning && app.pending ? 'Close the game to save' : undefined}
     >
       {#if !v}No save open{:else if v.diskChanged}Reload first{:else if app.pending === 0}No changes{:else}Save {app.pending} change{app.pending === 1
           ? ''

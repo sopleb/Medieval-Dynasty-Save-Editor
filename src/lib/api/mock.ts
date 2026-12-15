@@ -17,7 +17,8 @@ function items(lines: string[], player: boolean): Item[] {
   return lines.map((l, index) => {
     const t = l.split(' ');
     const c = Number(t[player ? 9 : 6]);
-    return { index, id: t[0], count: Number(t[1]), condition: Number.isFinite(c) ? c : null, equipped: player && t[3] === '1', line: l };
+    const unit = t[0] === 'Coin' ? 10 : 1;
+    return { index, id: t[0], count: Number(t[1]), unit, condition: Number.isFinite(c) ? c : null, equipped: player && t[3] === '1', line: l };
   });
 }
 
@@ -80,7 +81,7 @@ let doc: Doc = {
         line('IronAxe', 1, 612, 1, 1),
         line('Bow', 1, 809, 1, 4),
         line('StoneArrow', 42, 50),
-        line('Coin', 1840),
+        line('Coin', 18405),
         line('Firewood', 12),
         line('DriedMeat', 21, 600),
         line('Potion_Heal1', 3),
@@ -101,7 +102,7 @@ let doc: Doc = {
         [8, 1504.8, 1, [3, 0, 0, 1, 2, 0, 0, 1, 0, 0]],
         [3, 316.4, 0, [3, 0, 0, 0, 0, 0, 0, 0, 0, 0]]
       ],
-      inv: [line('Shirt_A', 1, 968, 1), line('WoodenHoe', 1, 306, 1, 5), line('Salt', 95), line('Coin', 625), line('Feather', 95), line('Leather', 16)]
+      inv: [line('Shirt_A', 1, 968, 1), line('WoodenHoe', 1, 306, 1, 5), line('Salt', 95), line('Coin', 6890), line('Feather', 95), line('Leather', 16)]
     }
   ],
   reputation: 2100,
@@ -126,7 +127,7 @@ function player(d: Doc, index: number): Player {
     id: index ? '308d1fb96838c9498172997715ad381c' : '8c1bbced33561d4d899b079644935001',
     sex: p.sex,
     age: p.age,
-    coins: inventory.filter((i) => i.id === 'Coin').reduce((a, i) => a + i.count, 0),
+    coins: inventory.filter((i) => i.id === 'Coin').reduce((a, i) => a + i.count, 0) / 10,
     stats: Object.entries(p.stats).map(([key, value]) => ({ key, label: key, value })),
     skills: SKILLS.map(([code, name], i) => ({ code, name, level: p.skills[i][0], xp: p.skills[i][1], points: p.skills[i][2], talents: p.skills[i][3] })),
     inventory
@@ -240,7 +241,7 @@ export async function handle(cmd: string, a: Record<string, any>): Promise<unkno
     case 'set_coins':
       return change(`${doc.players[a.player].name}: coins ${a.coins}`, `p${a.player}.coins`, (d) => {
         const inv = d.players[a.player].inv.filter((l) => !l.startsWith('Coin '));
-        if (a.coins > 0) inv.push(line('Coin', a.coins));
+        if (a.coins > 0) inv.push(line('Coin', Math.round(a.coins * 10)));
         d.players[a.player].inv = inv;
       });
     case 'edit_item':
@@ -252,6 +253,12 @@ export async function handle(cmd: string, a: Record<string, any>): Promise<unkno
           if (a.count) l[a.index] = setField(l[a.index], 1, a.count);
           if (a.condition !== null && a.condition !== undefined) l[a.index] = setField(l[a.index], a.list.kind === 'player' ? 9 : 6, a.condition);
         }
+      });
+    case 'repair_all':
+      return change(`${who(a.list)}: repaired all`, undefined, (d) => {
+        const l = listOf(d, a.list);
+        const at = a.list.kind === 'player' ? 9 : 6;
+        for (let i = 0; i < l.length; i++) l[i] = setField(l[i], at, 1000);
       });
     case 'remove_item':
       return change(`${who(a.list)}: removed ${listOf(doc, a.list)[a.index].split(' ')[0]}`, undefined, (d) => listOf(d, a.list).splice(a.index, 1));

@@ -194,10 +194,6 @@ class AppState {
 
   async save() {
     if (!this.view || !this.pending) return;
-    if (this.status?.gameRunning) {
-      this.toast('Medieval Dynasty is running. Close the game before saving, or it will overwrite the file on its next save.');
-      return;
-    }
     this.busy++;
     try {
       await api.save();
@@ -210,7 +206,12 @@ class AppState {
       }
       this.view = await api.getView();
       this.epoch++;
-      this.toast(`Saved ${file} · backup written first.`, 'ok');
+      this.toast(
+        this.status?.gameRunning
+          ? `Saved ${file} · backup written first. Load it from the game's menu to see the changes.`
+          : `Saved ${file} · backup written first.`,
+        'ok'
+      );
       this.loadBackups();
       this.refreshSaves();
     } catch (e) {

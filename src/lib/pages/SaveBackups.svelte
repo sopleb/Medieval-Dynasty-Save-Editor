@@ -61,10 +61,13 @@
       {#if v.diskChanged}
         <p class="reason">Medieval Dynasty saved this world after you opened it. Reload from disk (banner above) before saving again.</p>
       {:else if running && app.pending}
-        <p class="reason">Medieval Dynasty is running. Close the game first: it rewrites the save as you play and would undo these changes.</p>
+        <p class="info">
+          Medieval Dynasty is running. After saving, load this save from the game's menu to see the changes. If the game saves over
+          it first, Reeve notices and asks you to reload.
+        </p>
       {/if}
       <div class="btns">
-        <button class="btn primary big" disabled={!app.pending || running || v.diskChanged} onclick={() => app.save()}>
+        <button class="btn primary big" disabled={!app.pending || v.diskChanged} onclick={() => app.save()}>
           Save to game{app.pending ? ` · ${app.pending}` : ''}
         </button>
         <button class="btn" disabled={!app.pending} onclick={() => app.discard()}>Discard</button>
@@ -195,6 +198,10 @@
     .act {
     padding: 18px 20px 20px;
     background: var(--surface-2);
+  }
+  .info {
+    margin: 0 0 12px;
+    color: var(--ink-2);
   }
   .reason {
     margin: 0 0 12px;

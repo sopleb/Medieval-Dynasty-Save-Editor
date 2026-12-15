@@ -40,6 +40,7 @@ export const api = {
   setCoins: (player: number, coins: number) => call<SaveView>('set_coins', { player, coins }),
   editItem: (list: ListKey, index: number, edit: { count?: number; condition?: number; line?: string }) =>
     call<SaveView>('edit_item', { list, index, count: edit.count ?? null, condition: edit.condition ?? null, line: edit.line ?? null }),
+  repairAll: (list: ListKey) => call<SaveView>('repair_all', { list }),
   addItem: (list: ListKey, id: string, count: number) => call<SaveView>('add_item', { list, id, count }),
   removeItem: (list: ListKey, index: number) => call<SaveView>('remove_item', { list, index }),
   setReputation: (value: number) => call<SaveView>('set_reputation', { value }),

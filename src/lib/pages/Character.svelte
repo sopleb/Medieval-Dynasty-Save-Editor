@@ -39,16 +39,16 @@
 <div class="grid scroll">
   <section class="coins rise" style:--i={0}>
     <span class="label">Coins</span>
-    <div class="big num"><Num value={p.coins} /></div>
+    <div class="big num"><Num value={p.coins} decimals={1} /></div>
     <div class="row">
-      <NumField label="Coins" value={p.coins} min={0} max={1_000_000_000} width="180px" big oncommit={(v) => app.edit(() => api.setCoins(ix, v))} />
+      <NumField label="Coins" value={p.coins} min={0} max={100_000_000} decimals={1} width="180px" big oncommit={(v) => app.edit(() => api.setCoins(ix, v))} />
       <div class="quick">
         {#each [1000, 10000] as n}
           <button class="btn sm" onclick={() => app.edit(() => api.setCoins(ix, p.coins + n))}>+{n.toLocaleString('en-US')}</button>
         {/each}
       </div>
     </div>
-    <p class="note">Coins are a stack in the inventory. Setting a total puts them all in one stack.</p>
+    <p class="note">As the game shows them. The save keeps coins in tenths (689.0 is stored as 6890); Reeve converts both ways.</p>
   </section>
 
   <section class="card rise" style:--i={1}>

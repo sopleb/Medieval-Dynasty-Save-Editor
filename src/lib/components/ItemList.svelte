@@ -4,10 +4,10 @@
   import { app } from '$lib/state.svelte';
   import { api } from '$lib/api/client';
   import NumField from './NumField.svelte';
-  import { pretty, fmt } from '$lib/util';
+  import { pretty, unitOf } from '$lib/util';
   import type { Item, ListKey } from '$lib/api/types';
 
-  let { items, list, title, hint }: { items: Item[]; list: ListKey; title: string; hint?: string } = $props();
+  let { items, list, title, hint, repair = false }: { items: Item[]; list: ListKey; title: string; hint?: string; repair?: boolean } = $props();
 
   const uid = $props.id();
   let filter = $state('');
@@ -23,13 +23,23 @@
     return items.filter((i) => i.id.toLowerCase().includes(q) || pretty(i.id).toLowerCase().includes(q));
   });
   const known = $derived(new Set(app.view?.knownItems ?? []));
+  const worn = $derived(items.filter((i) => i.condition !== null && i.condition < 1000).length);
+  /** What the game shows: coins are stored in tenths. */
+  const shownCount = (i: Item) => i.count / i.unit;
+  const addUnit = $derived(unitOf(addId));
+
+  async function repairAll() {
+    const n = worn;
+    if (await app.edit(() => api.repairAll(list))) app.toast(`Repaired ${n} item${n === 1 ? '' : 's'} to 100%.`, 'ok');
+  }
   const addKnown = $derived(addId.trim() === '' || known.has(addId.trim()));
 
   async function add(e: SubmitEvent) {
     e.preventDefault();
     const id = addId.trim();
     if (!id) return;
-    if (await app.edit(() => api.addItem(list, id, Math.max(1, Math.round(addCount))))) {
+    const raw = Math.max(1, Math.round(addCount * unitOf(id)));
+    if (await app.edit(() => api.addItem(list, id, raw))) {
       app.toast(`Added ${addCount} ${pretty(id)}.`, 'ok');
       addId = '';
       addCount = 1;
@@ -57,8 +67,13 @@
   <div class="top">
     <div class="tl">
       <h2 class="display">{title}</h2>
-      <span class="mono cnt">{items.length} stack{items.length === 1 ? '' : 's'} · {fmt(items.reduce((a, i) => a + i.count, 0))} items</span>
+       <span class="mono cnt">{items.length} stack{items.length === 1 ? '' : 's'}</span>
     </div>
+    {#if repair}
+      <button class="btn sm" disabled={worn === 0} onclick={repairAll} title="Set every item's condition to 100%">
+        Repair all{worn ? ` · ${worn}` : ''}
+      </button>
+    {/if}
     <input class="input flt" type="search" placeholder="Filter" aria-label="Filter {title}" bind:value={filter} spellcheck="false" />
   </div>
   {#if hint}<p class="hint">{hint}</p>{/if}
@@ -76,7 +91,15 @@
     <datalist id="{uid}-ids">
       {#each app.view?.knownItems ?? [] as id}<option value={id}>{pretty(id)}</option>{/each}
     </datalist>
-    <NumField label="How many to add" value={addCount} min={1} max={1_000_000} width="96px" oncommit={(v) => (addCount = v)} />
+    <NumField
+      label="How many to add"
+      value={addCount}
+      min={addUnit > 1 ? 0.1 : 1}
+      max={1_000_000}
+      decimals={addUnit > 1 ? 1 : 0}
+      width="96px"
+      oncommit={(v) => (addCount = v)}
+    />
     <button class="btn sm primary" type="submit" disabled={!addId.trim()}>Add</button>
     {#if !addKnown}<span class="warn">Not seen in this save. Check the id: the game may drop items it doesn't know.</span>{/if}
   </form>
@@ -98,7 +121,15 @@
                 {#if i.equipped}<span class="tag mono">in use</span>{/if}
               </td>
               <td class="r">
-                <NumField label="{pretty(i.id)} count" value={i.count} min={0} max={1_000_000_000} width="110px" oncommit={(v) => app.edit(() => api.editItem(list, i.index, { count: v }))} />
+                <NumField
+                  label="{pretty(i.id)} count"
+                  value={shownCount(i)}
+                  min={0}
+                  max={1_000_000_000 / i.unit}
+                  decimals={i.unit > 1 ? 1 : 0}
+                  width="110px"
+                  oncommit={(v) => app.edit(() => api.editItem(list, i.index, { count: Math.round(v * i.unit) }))}
+                />
               </td>
               <td class="r">
                 {#if i.condition !== null}
@@ -167,6 +198,9 @@
     align-items: center;
     gap: 16px;
     padding: 18px 20px 10px;
+  }
+  .top > .btn {
+    margin-left: auto;
   }
   .tl {
     display: flex;

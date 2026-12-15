@@ -23,6 +23,21 @@ pub const SKILLS: [(&str, &str); 6] = [
 ];
 pub const SKILL_MAX_LEVEL: i32 = 10;
 
+/// Stored units per item. Coins are kept in tenths: `Coin 6890` is 689.0 coins in game.
+pub fn unit_of(id: &str) -> i64 {
+    if id == "Coin" { 10 } else { 1 }
+}
+
+/// A stored count in the game's units: `6890` Coin → `689.0`, `12` Plank → `12`.
+pub fn amount(id: &str, raw: i64) -> String {
+    let u = unit_of(id);
+    if u == 1 {
+        raw.to_string()
+    } else {
+        format!("{:.1}", raw as f64 / u as f64)
+    }
+}
+
 /// `Talents` arrays, in the same order as `SKILLS`.
 pub const TALENT_TREES: [&str; 6] = [
     "ExtractionTalents",
@@ -91,7 +106,10 @@ pub struct Stat {
 pub struct Item {
     pub index: usize,
     pub id: String,
+    /// As stored; divide by `unit` for what the game shows.
     pub count: i64,
+    /// Stored units per item (10 for coins, which are kept in tenths).
+    pub unit: i64,
     /// 0–1000; for tools and clothes this is durability.
     pub condition: Option<i64>,
     pub equipped: bool,
@@ -106,7 +124,8 @@ pub struct Player {
     pub id: String,
     pub sex: String,
     pub age: f32,
-    pub coins: i64,
+    /// In game units (689.0), not the stored tenths.
+    pub coins: f64,
     pub stats: Vec<Stat>,
     pub skills: Vec<Skill>,
     pub inventory: Vec<Item>,
@@ -206,9 +225,11 @@ pub fn parse_item(index: usize, line: &str, player: bool) -> Item {
     let t: Vec<&str> = line.split(' ').collect();
     let num = |i: usize| t.get(i).and_then(|x| x.parse::<i64>().ok());
     let (cond_at, equipped) = if player { (9, num(3) == Some(1)) } else { (6, false) };
+    let id = t.first().copied().unwrap_or("").to_string();
     Item {
         index,
-        id: t.first().copied().unwrap_or("").to_string(),
+        unit: unit_of(&id),
+        id,
         count: num(1).unwrap_or(0),
         condition: num(cond_at),
         equipped,
@@ -246,7 +267,7 @@ fn player(index: usize, p: &[Prop]) -> Player {
     let skills_p = get_short(p, "Skills").and_then(props_of).unwrap_or(&[]);
     let talents_p = get_short(p, "Talents").and_then(props_of).unwrap_or(&[]);
     let inventory = get_short(p, "EQ_Data").and_then(|v| items_of(v, true)).unwrap_or_default();
-    let coins = inventory.iter().filter(|i| i.id == "Coin").map(|i| i.count).sum();
+    let coins = inventory.iter().filter(|i| i.id == "Coin").map(|i| i.count).sum::<i64>() as f64 / unit_of("Coin") as f64;
     let skills = SKILLS
         .iter()
         .zip(TALENT_TREES)

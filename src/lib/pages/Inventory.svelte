@@ -16,6 +16,7 @@
     items={p.inventory}
     list={{ kind: 'player', index: p.index }}
     title={`${p.name || 'Player'}'s pack`}
+    repair
     hint="Adding an item stacks it onto an existing stack of the same kind. Condition is durability for tools and clothes."
   />
 </div>

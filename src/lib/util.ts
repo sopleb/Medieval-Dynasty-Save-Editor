@@ -49,6 +49,9 @@ export function pretty(id: string) {
   return out;
 }
 
+/** Stored units per item, as the backend's `unit_of`: coins are kept in tenths. */
+export const unitOf = (id: string) => (id.trim() === 'Coin' ? 10 : 1);
+
 export function clamp(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v));
 }

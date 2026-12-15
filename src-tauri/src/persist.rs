@@ -1,8 +1,12 @@
 //! Saving safely and managing backups.
 //!
-//! Order of operations: refuse while the game runs or if the file changed on disk, build the
-//! output and prove it reparses to the same tree, back up the original into the app data folder,
-//! write a temp file next to the save, fsync, rename over, then read back and compare.
+//! Order of operations: refuse if the file changed on disk, build the output and prove it reparses
+//! to the same tree, back up the original into the app data folder, write a temp file next to the
+//! save, fsync, rename over, then read back and compare.
+//!
+//! Saving while the game runs is allowed: Medieval Dynasty only writes the file when it saves, so an
+//! edited save can be loaded from the game's menu. If the game saves over it first, the watcher sees
+//! that and the changed-on-disk check blocks the next write.
 
 use crate::discovery::mtime_ms;
 use crate::gvas::{self, Value};
@@ -96,10 +100,7 @@ fn write_atomic(target: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-pub fn save(session: &mut Session, app_data: &Path, game_running: bool) -> Result<SaveResult> {
-    if game_running {
-        return Err("Medieval Dynasty is running. Close the game first, or it will overwrite your changes on its next save.".into());
-    }
+pub fn save(session: &mut Session, app_data: &Path) -> Result<SaveResult> {
     let path = session.path.clone();
     let on_disk = fs::read(&path).map_err(|e| format!("Couldn't read {}: {e}.", path.display()))?;
     if on_disk != session.disk_bytes {
@@ -208,16 +209,15 @@ mod tests {
         fs::write(&target, &bytes).unwrap();
         let mut s = Session::open(&target).unwrap();
         s.set_reputation(31337).unwrap();
-        let r = save(&mut s, data.path(), false).unwrap();
+        let r = save(&mut s, data.path()).unwrap();
         assert_eq!(fs::read(&r.backup_path).unwrap(), bytes);
         let reread = Session::open(&target).unwrap();
         assert_eq!(reread.view().village.reputation, Some(31337));
         assert!(!s.is_dirty());
         assert_eq!(list_backups(data.path(), &target).len(), 1);
-        // Refuses while the game runs, and when the file changed underneath.
+        // Refuses when the file changed underneath (the game saved in between).
         s.set_reputation(1).unwrap();
-        assert!(save(&mut s, data.path(), true).is_err());
         fs::write(&target, &bytes).unwrap();
-        assert!(save(&mut s, data.path(), false).is_err());
+        assert!(save(&mut s, data.path()).is_err());
     }
 }

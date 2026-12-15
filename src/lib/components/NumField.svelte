@@ -22,7 +22,7 @@
     oncommit: (v: number) => void;
   } = $props();
 
-  const show = (v: number) => (decimals ? Number(v.toFixed(decimals)).toString() : String(Math.round(v)));
+  const show = (v: number) => (decimals ? v.toFixed(decimals) : String(Math.round(v)));
   let text = $state('');
   let focused = $state(false);
   $effect(() => {

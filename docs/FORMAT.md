@@ -73,4 +73,7 @@ id  count ? inUse ? quickSlot ? ? ? condition ?
 Storage lines have 8: the player line without fields 3–5 (`inUse`, the unknown after it, `quickSlot`).
 
 `condition` (0–1000) is durability for tools and clothes. Food lines vary fields 7 and 9 as they spoil;
-their exact meaning is *unverified*. Coins are an ordinary `Coin` stack.
+their exact meaning is *unverified*.
+
+Coins are an ordinary `Coin` stack, but the count is in **tenths**: `Coin 6890` is 689.0 coins in game
+(confirmed in game). Other items count whole units.

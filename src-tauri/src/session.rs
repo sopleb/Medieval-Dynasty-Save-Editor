@@ -385,7 +385,7 @@ impl Session {
             }
             let c = c.min(1_000_000_000);
             next = model::with_field(&next, 1, c);
-            what.push(format!("×{c}"));
+            what.push(format!("×{}", model::amount(&id, c)));
         }
         if let Some(q) = condition {
             let q = q.clamp(0, 1000);
@@ -428,14 +428,49 @@ impl Session {
             }
             None => lines.push(model::new_line(&self.gvas, id, count, player)),
         }
-        self.write_list(path, lines, format!("{whose}: added {count} {}", pretty(id)), None)
+        self.write_list(
+            path,
+            lines,
+            format!("{whose}: added {} {}", model::amount(id, count), pretty(id)),
+            None,
+        )
     }
 
-    /// Sets the total coin count, on the first unequipped Coin stack (adding one if needed).
-    pub fn set_coins(&mut self, index: usize, coins: i64) -> Result<()> {
+    /// Sets every stack's condition to 100%. Returns how many stacks changed.
+    pub fn repair_all(&mut self, key: ListKey) -> Result<usize> {
+        let player = key.is_player();
+        let (path, mut lines) = self.list(key)?;
+        let at = model::condition_field(player);
+        let mut n = 0;
+        for l in lines.iter_mut() {
+            let it = model::parse_item(0, l, player);
+            if it.condition.is_some_and(|c| c < 1000) {
+                *l = model::with_field(l, at, 1000);
+                n += 1;
+            }
+        }
+        if n == 0 {
+            return Ok(0);
+        }
+        let whose = key.describe(&self.gvas);
+        self.write_list(
+            path,
+            lines,
+            format!("{whose}: repaired {n} item{}", if n == 1 { "" } else { "s" }),
+            None,
+        )?;
+        Ok(n)
+    }
+
+    /// Sets the total in game coins (689.0), on the first Coin stack (adding one if needed).
+    /// The save keeps coins in tenths.
+    pub fn set_coins(&mut self, index: usize, coins: f64) -> Result<()> {
         let key = ListKey::Player { index };
         let (path, mut lines) = self.list(key)?;
-        let coins = coins.clamp(0, 1_000_000_000);
+        if !coins.is_finite() {
+            return Err("Coins must be a number.".into());
+        }
+        let coins = ((coins * model::unit_of("Coin") as f64).round() as i64).clamp(0, 1_000_000_000);
         let mut first = None;
         let mut i = 0;
         while i < lines.len() {
@@ -459,7 +494,12 @@ impl Session {
             None => {}
         }
         let who = self.player_name(index);
-        self.write_list(path, lines, format!("{who}: coins {coins}"), Some(format!("p{index}.coins")))
+        self.write_list(
+            path,
+            lines,
+            format!("{who}: coins {}", model::amount("Coin", coins)),
+            Some(format!("p{index}.coins")),
+        )
     }
 
     pub fn set_reputation(&mut self, value: i64) -> Result<()> {
@@ -629,7 +669,7 @@ mod tests {
         assert_eq!(v.players.len(), 2);
         let before_coins = v.players[0].coins;
 
-        s.set_coins(0, 12345).unwrap();
+        s.set_coins(0, 1234.5).unwrap();
         s.set_skill(0, "E", "level", 9.0).unwrap();
         s.set_skill(0, "E", "level", 10.0).unwrap(); // merges
         s.set_stat(1, "Health", 1.0).unwrap();
@@ -639,14 +679,19 @@ mod tests {
         s.add_item(ListKey::Resources, "Plank", 50).unwrap();
         let v = s.view();
         assert_eq!(v.changes.len(), 7, "{:?}", v.changes);
-        assert_eq!(v.players[0].coins, 12345);
+        assert!(v.changes[0].ends_with("coins 1234.5"), "{}", v.changes[0]);
+        assert_eq!(v.players[0].coins, 1234.5);
+        assert!(
+            v.players[0].inventory.iter().any(|i| i.line.starts_with("Coin 12345 ")),
+            "stored in tenths"
+        );
         assert_eq!(v.players[0].skills[0].level, 10);
         assert_eq!(v.village.reputation, Some(99999));
 
         // The edited tree writes, reparses and keeps the edits; everything else is untouched.
         let out = s.build();
         let g2 = load(&out).unwrap();
-        assert_eq!(model::players(&g2)[0].coins, 12345);
+        assert_eq!(model::players(&g2)[0].coins, 1234.5);
         assert_eq!(model::players(&g2)[1].stats[0].value, 1.0);
         let st = model::village(&g2);
         assert_eq!(st.technology.unwrap()[0], 500000);
@@ -659,7 +704,7 @@ mod tests {
         assert_eq!(s.build(), bytes, "undoing everything restores the original bytes");
         assert_eq!(s.view().players[0].coins, before_coins);
         s.redo().unwrap();
-        assert_eq!(s.view().players[0].coins, 12345);
+        assert_eq!(s.view().players[0].coins, 1234.5);
     }
 
     #[test]
@@ -687,6 +732,19 @@ mod tests {
     }
 
     const PLAYERS_LABEL: &str = model::PLAYERS;
+
+    #[test]
+    fn repair_all_sets_full_condition() {
+        let Some((p, bytes)) = sample() else { return };
+        let mut s = Session::from_bytes(&p, bytes).unwrap();
+        let key = ListKey::Player { index: 0 };
+        let n = s.repair_all(key).unwrap();
+        assert!(n > 0);
+        let inv = &s.view().players[0].inventory;
+        assert!(inv.iter().all(|i| i.condition.is_none_or(|c| c == 1000)));
+        assert_eq!(s.repair_all(key).unwrap(), 0, "nothing left to repair");
+        assert_eq!(s.view().changes.len(), 1);
+    }
 
     #[test]
     fn tree_walks_maps_and_nested_arrays() {
