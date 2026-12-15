@@ -1,0 +1,288 @@
+<script lang="ts">
+  // One item list (a player's inventory or a village storage): filter, add, count, condition,
+  // raw line edit and remove.
+  import { app } from '$lib/state.svelte';
+  import { api } from '$lib/api/client';
+  import NumField from './NumField.svelte';
+  import { pretty, fmt } from '$lib/util';
+  import type { Item, ListKey } from '$lib/api/types';
+
+  let { items, list, title, hint }: { items: Item[]; list: ListKey; title: string; hint?: string } = $props();
+
+  const uid = $props.id();
+  let filter = $state('');
+  let addId = $state('');
+  let addCount = $state(1);
+  let rawAt = $state<number | null>(null);
+  let rawText = $state('');
+  let confirmRemove = $state<number | null>(null);
+
+  const shown = $derived.by(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((i) => i.id.toLowerCase().includes(q) || pretty(i.id).toLowerCase().includes(q));
+  });
+  const known = $derived(new Set(app.view?.knownItems ?? []));
+  const addKnown = $derived(addId.trim() === '' || known.has(addId.trim()));
+
+  async function add(e: SubmitEvent) {
+    e.preventDefault();
+    const id = addId.trim();
+    if (!id) return;
+    if (await app.edit(() => api.addItem(list, id, Math.max(1, Math.round(addCount))))) {
+      app.toast(`Added ${addCount} ${pretty(id)}.`, 'ok');
+      addId = '';
+      addCount = 1;
+    }
+  }
+  function remove(i: Item) {
+    if (confirmRemove !== i.index) {
+      confirmRemove = i.index;
+      return;
+    }
+    confirmRemove = null;
+    app.edit(() => api.removeItem(list, i.index));
+  }
+  function openRaw(i: Item) {
+    rawAt = rawAt === i.index ? null : i.index;
+    rawText = i.line;
+  }
+  async function saveRaw(i: Item) {
+    if (rawText.trim() !== i.line && !(await app.edit(() => api.editItem(list, i.index, { line: rawText })))) return;
+    rawAt = null;
+  }
+</script>
+
+<section class="il">
+  <div class="top">
+    <div class="tl">
+      <h2 class="display">{title}</h2>
+      <span class="mono cnt">{items.length} stack{items.length === 1 ? '' : 's'} · {fmt(items.reduce((a, i) => a + i.count, 0))} items</span>
+    </div>
+    <input class="input flt" type="search" placeholder="Filter" aria-label="Filter {title}" bind:value={filter} spellcheck="false" />
+  </div>
+  {#if hint}<p class="hint">{hint}</p>{/if}
+
+  <form class="add" onsubmit={add}>
+    <input
+      class="input aid"
+      list="{uid}-ids"
+      placeholder="Item id, e.g. Plank"
+      aria-label="Item id to add"
+      bind:value={addId}
+      spellcheck="false"
+      autocomplete="off"
+    />
+    <datalist id="{uid}-ids">
+      {#each app.view?.knownItems ?? [] as id}<option value={id}>{pretty(id)}</option>{/each}
+    </datalist>
+    <NumField label="How many to add" value={addCount} min={1} max={1_000_000} width="96px" oncommit={(v) => (addCount = v)} />
+    <button class="btn sm primary" type="submit" disabled={!addId.trim()}>Add</button>
+    {#if !addKnown}<span class="warn">Not seen in this save. Check the id: the game may drop items it doesn't know.</span>{/if}
+  </form>
+
+  <div class="tbl scroll">
+    {#if shown.length === 0}
+      <p class="empty">{items.length ? 'Nothing matches the filter.' : 'Empty.'}</p>
+    {:else}
+      <table>
+        <thead>
+          <tr><th>Item</th><th class="r">Count</th><th class="r">Condition</th><th></th></tr>
+        </thead>
+        <tbody>
+          {#each shown as i (i.index + ':' + i.line)}
+            <tr>
+              <td>
+                <span class="nm">{pretty(i.id)}</span>
+                <span class="mono id">{i.id}</span>
+                {#if i.equipped}<span class="tag mono">in use</span>{/if}
+              </td>
+              <td class="r">
+                <NumField label="{pretty(i.id)} count" value={i.count} min={0} max={1_000_000_000} width="110px" oncommit={(v) => app.edit(() => api.editItem(list, i.index, { count: v }))} />
+              </td>
+              <td class="r">
+                {#if i.condition !== null}
+                  <span class="cond">
+                    <NumField
+                      label="{pretty(i.id)} condition percent"
+                      value={i.condition / 10}
+                      min={0}
+                      max={100}
+                      decimals={1}
+                      width="76px"
+                      oncommit={(v) => app.edit(() => api.editItem(list, i.index, { condition: Math.round(v * 10) }))}
+                    />
+                    <span class="mono pc">%</span>
+                  </span>
+                {/if}
+              </td>
+              <td class="r acts">
+                <button class="btn sm" aria-expanded={rawAt === i.index} onclick={() => openRaw(i)}>Line</button>
+                <button
+                  class="btn sm danger"
+                  class:confirm={confirmRemove === i.index}
+                  onclick={() => remove(i)}
+                  onblur={() => confirmRemove === i.index && (confirmRemove = null)}>{confirmRemove === i.index ? 'Confirm' : 'Remove'}</button
+                >
+              </td>
+            </tr>
+            {#if rawAt === i.index}
+              <tr class="raw">
+                <td colspan="4">
+                  <div class="rawrow">
+                    <input
+                      class="input"
+                      aria-label="Raw item line"
+                      bind:value={rawText}
+                      spellcheck="false"
+                      onkeydown={(e) => {
+                        if (e.key === 'Enter') saveRaw(i);
+                        if (e.key === 'Escape') rawAt = null;
+                      }}
+                    />
+                    <button class="btn sm primary" onclick={() => saveRaw(i)}>Apply</button>
+                  </div>
+                  <p class="mono rawhint">id · count · then the game's own fields. Only change what you understand.</p>
+                </td>
+              </tr>
+            {/if}
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+  </div>
+</section>
+
+<style>
+  .il {
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+  }
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 20px 10px;
+  }
+  .tl {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+  }
+  h2 {
+    margin: 0;
+    font-size: var(--t-m);
+  }
+  .cnt {
+    color: var(--ink-2);
+  }
+  .flt {
+    width: 220px;
+    height: 32px;
+    font-size: var(--t-data);
+  }
+  .hint {
+    color: var(--ink-2);
+    margin: 0 20px 10px;
+  }
+  .add {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 0 20px 14px;
+  }
+  .aid {
+    width: 260px;
+  }
+  .warn {
+    color: var(--warn);
+  }
+  .tbl {
+    flex: 1;
+    padding: 0 20px 16px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th {
+    text-align: left;
+    font-family: var(--f-mono);
+    font-size: var(--t-data);
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding: 0 10px 8px 0;
+    border-bottom: 1px solid var(--line);
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 1;
+  }
+  td {
+    padding: 6px 10px 6px 0;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  .r {
+    text-align: right;
+  }
+  th.r {
+    padding-right: 10px;
+  }
+  .nm {
+    font-weight: 500;
+  }
+  .id {
+    color: var(--ink-3);
+    margin-left: 10px;
+  }
+  .tag {
+    margin-left: 10px;
+    color: var(--accent);
+  }
+  .cond {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pc {
+    color: var(--ink-3);
+  }
+  .acts {
+    white-space: nowrap;
+    padding-right: 0;
+  }
+  .acts .btn + .btn {
+    margin-left: 6px;
+  }
+  .btn.confirm {
+    border-color: var(--bad);
+    color: var(--bad);
+  }
+  .raw td {
+    background: var(--surface-2);
+    padding: 12px;
+  }
+  .rawrow {
+    display: flex;
+    gap: 8px;
+  }
+  .rawrow .input {
+    flex: 1;
+  }
+  .rawhint {
+    color: var(--ink-2);
+    margin: 8px 0 0;
+  }
+  .empty {
+    color: var(--ink-2);
+    margin: 8px 0;
+  }
+</style>

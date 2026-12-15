@@ -1,0 +1,57 @@
+:root {
+  /* charred oak ground, parchment ink, one straw-gold accent for what is live, changed or actionable */
+  --ground: #0f0d0a;
+  --surface: #17140f;
+  --surface-2: #201b15;
+  --surface-3: #2b251d;
+  --line: #2e271f;
+  --line-2: #3c3428;
+  --ink: #ece4d4;
+  --ink-2: #a89d8a;
+  --ink-3: #8f8473;
+  --ink-4: #4b4336; /* decoration only */
+  --accent: #e8b23a;
+  --accent-hi: #f3c459;
+  --accent-deep: #b7861d;
+  --accent-ink: #1b1405;
+  /* sidebar: Lincoln green */
+  --field: #1d3322;
+  --field-2: #142519;
+  --field-ink-2: #b4c8ab;
+  --ok: #8cc06a;
+  --warn: #ec8a3c;
+  --bad: #ff5a4a;
+
+  --f-display: 'Big Shoulders Display', 'Impact', sans-serif;
+  --f-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* type scale: five steps */
+  --t-xl: clamp(150px, 22vh, 200px);
+  --t-l: 72px;
+  --t-m: 22px;
+  --t-text: 15px;
+  --t-data: 13px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 150ms;
+
+  --titlebar-h: 40px;
+  --statusbar-h: 26px;
+  --sidebar-w: 232px;
+  --pad: 32px;
+}
+
+@media (max-height: 800px) {
+  :root {
+    --t-xl: 150px;
+  }
+}
+
+@media (max-width: 1300px) {
+  :root {
+    --t-l: 60px;
+    --sidebar-w: 224px;
+    --pad: 24px;
+  }
+}

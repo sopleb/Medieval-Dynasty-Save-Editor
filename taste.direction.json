@@ -1,0 +1,21 @@
+{
+  "direction": "Tactical Telemetry (industrial-brutalist-ui) applied with tasteskill v2 house rules",
+  "idea": "The reeve's tally: charred-oak ground, parchment ink, one straw-gold accent that marks only what is live, changed or actionable; Lincoln-green sidebar field.",
+  "brief": "README.md",
+  "widths": [1440, 1100],
+  "allow": {
+    "mono": "Telemetry archetype: ids, debug names, counters and data labels are set in IBM Plex Mono. Kept from the inspiration by the owner's choice ('same DNA').",
+    "numbering": "Sidebar navigation carries two-digit page indices (01 Saves … 08 Save) and page headers echo them. Owner-approved DNA.",
+    "eyebrow": "Page headers show the index path ('02 / Character') above the title. Owner-approved DNA.",
+    "micro-label": "Uppercase letter-spaced data labels above numerals (EARNED, SPENT, FREE). Telemetry convention.",
+    "hairline": "Slot frames, inputs, tables and the 2px header rule are interface structure, not decoration.",
+    "outlined-box": "Secondary buttons and inventory slots are outlined; the primary action is a flat ember fill.",
+    "still-page": "Desktop app screens do not scroll as a story; motion lives in feedback and number tweens.",
+    "empty-screens": "App pages fill one viewport; scroll-screen emptiness does not apply."
+  },
+  "enforced": [
+    "gradient", "gradient-text", "shadow (at rest)", "glass", "purple", "claude-palette", "emoji",
+    "lorem", "copy", "cta-copy", "default-font", "transition-all", "ease-in", "scale-zero", "bounce",
+    "contrast", "overflow", "clipped-text", "covered-text", "type-size count"
+  ]
+}

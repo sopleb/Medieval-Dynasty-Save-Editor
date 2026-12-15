@@ -1,0 +1,147 @@
+// The UI ↔ Rust contract. Mirrors the Serialize types in src-tauri/src (camelCase).
+
+export type SaveSource = 'local' | 'proton' | 'manual';
+
+export interface AppStatus {
+  version: string;
+  gameRunning: boolean;
+  backupDir: string;
+  saveDirs: string[];
+}
+
+export interface SaveSlot {
+  path: string;
+  file: string;
+  source: SaveSource;
+  folder: string;
+  saveName: string | null;
+  multiplayer: boolean;
+  players: string[];
+  year: number | null;
+  day: number | null;
+  reputation: number | null;
+  gameVersion: string | null;
+  modified: number;
+  size: number;
+  error: string | null;
+}
+
+export interface Stat {
+  key: string;
+  label: string;
+  /** 0..1 */
+  value: number;
+}
+
+export interface Skill {
+  code: string;
+  name: string;
+  level: number;
+  xp: number;
+  points: number;
+  talents: number[];
+}
+
+export interface Item {
+  index: number;
+  id: string;
+  count: number;
+  /** 0–1000 */
+  condition: number | null;
+  equipped: boolean;
+  line: string;
+}
+
+export interface Player {
+  index: number;
+  name: string;
+  id: string;
+  sex: string;
+  age: number;
+  coins: number;
+  stats: Stat[];
+  skills: Skill[];
+  inventory: Item[];
+}
+
+export interface Setting {
+  key: string;
+  label: string;
+  unit: string;
+  kind: 'bool' | 'float' | 'int';
+  value: number;
+}
+
+export interface GameTime {
+  year: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+
+export interface Village {
+  reputation: number | null;
+  technology: number[] | null;
+  time: GameTime | null;
+  settings: Setting[];
+  villagers: number;
+  buildings: number;
+  animals: number;
+  resourceStorage: Item[] | null;
+  foodStorage: Item[] | null;
+}
+
+export interface SaveView {
+  path: string;
+  file: string;
+  saveName: string;
+  gameVersion: string;
+  multiplayer: boolean;
+  savedAt: number;
+  revision: number;
+  players: Player[];
+  village: Village;
+  knownItems: string[];
+  changes: string[];
+  canUndo: boolean;
+  canRedo: boolean;
+  diskChanged: boolean;
+}
+
+export type ListKey = { kind: 'player'; index: number } | { kind: 'resources' } | { kind: 'food' };
+
+/** Path step: array/map index, property name, or '@k' / '@v' inside a map entry. */
+export type Seg = number | string;
+
+export interface TreeNode {
+  path: Seg[];
+  editPath: Seg[] | null;
+  label: string;
+  fullName: string;
+  kind: string;
+  detail: string;
+  value: string | null;
+  children: number | null;
+}
+
+export interface Hit {
+  trail: string;
+  node: TreeNode;
+}
+
+export interface SaveResult {
+  path: string;
+  backupPath: string;
+  bytes: number;
+}
+
+export interface BackupEntry {
+  path: string;
+  label: string;
+  modified: number;
+  size: number;
+  players: string[];
+  reputation: number | null;
+}
+
+export type WatchEvent = { kind: 'reloaded'; view: SaveView } | { kind: 'conflict'; path: string; pending: number };
