@@ -8,7 +8,7 @@ Linux). You can edit, per player:
 
 - name, coins, health / stamina / food / water
 - the six skills: level, XP, unspent points, talent ranks
-- inventory: count, condition, repair all, add, remove, raw line edit
+- inventory: count, condition, repair all (to a new item's condition), clear stolen, add, remove, raw line edit
 
 and for the village:
 

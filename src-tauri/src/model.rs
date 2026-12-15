@@ -5,6 +5,7 @@
 
 use crate::gvas::{Body, Gvas, Prop, Seg, Text, Value, find_short, props_of, seg_name, short_name};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 pub type Result<T> = std::result::Result<T, String>;
 
@@ -110,8 +111,13 @@ pub struct Item {
     pub count: i64,
     /// Stored units per item (10 for coins, which are kept in tenths).
     pub unit: i64,
-    /// 0–1000; for tools and clothes this is durability.
+    /// Durability for tools and clothes; a fixed per-type value for food and arrows.
     pub condition: Option<i64>,
+    /// What a new one has: the highest condition seen on this id in other villages' stock.
+    pub full: Option<i64>,
+    /// Last field. 0 is yours (player, village storage); anything else belongs to another
+    /// village or NPC, and the game shows it as stolen.
+    pub owner: i64,
     pub equipped: bool,
     pub line: String,
 }
@@ -232,17 +238,80 @@ pub fn parse_item(index: usize, line: &str, player: bool) -> Item {
         id,
         count: num(1).unwrap_or(0),
         condition: num(cond_at),
+        full: None,
+        owner: num(owner_field(player)).unwrap_or(0),
         equipped,
         line: line.to_string(),
     }
 }
 
-pub fn items_of(v: &Value, player: bool) -> Option<Vec<Item>> {
+pub fn owner_field(player: bool) -> usize {
+    if player { 10 } else { 7 }
+}
+
+/// Full condition per item id, from stock owned by other villages and NPCs (new items).
+pub type Fulls = HashMap<String, i64>;
+
+/// A well-formed item line: identifier, then 7 or 10 integers.
+fn item_tokens(line: &str) -> Option<Vec<&str>> {
+    let t: Vec<&str> = line.split(' ').collect();
+    let ok = matches!(t.len(), 8 | 11)
+        && !t[0].is_empty()
+        && t[0].bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+        && t[1..].iter().all(|x| x.parse::<i64>().is_ok());
+    ok.then_some(t)
+}
+
+/// Calls `f` with every item line in every inventory or storage list in the save.
+fn each_item_line<'a>(props: &'a [Prop], f: &mut impl FnMut(&'a str)) {
+    for p in props {
+        let s = short_name(&p.name);
+        if (s.ends_with("EQ_Data") || s.ends_with("Storage_Data"))
+            && let Some(list) = string_list(&p.value)
+        {
+            for l in list {
+                f(l);
+            }
+        }
+        match &p.value {
+            Value::Struct(Body::Props(c)) => each_item_line(c, f),
+            Value::Array { items, .. } => {
+                for it in items {
+                    if let Value::Struct(Body::Props(c)) = it {
+                        each_item_line(c, f);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+pub fn fulls(g: &Gvas) -> Fulls {
+    let mut out = Fulls::new();
+    each_item_line(&g.props, &mut |l| {
+        let Some(t) = item_tokens(l) else { return };
+        let player = t.len() == 11;
+        let owner: i64 = t[owner_field(player)].parse().unwrap_or(0);
+        let cond: i64 = t[condition_field(player)].parse().unwrap_or(0);
+        if owner != 0 && cond > 0 {
+            let e = out.entry(t[0].to_string()).or_insert(cond);
+            *e = (*e).max(cond);
+        }
+    });
+    out
+}
+
+pub fn items_of(v: &Value, player: bool, fulls: &Fulls) -> Option<Vec<Item>> {
     Some(
         string_list(v)?
             .into_iter()
             .enumerate()
-            .map(|(i, l)| parse_item(i, l, player))
+            .map(|(i, l)| {
+                let mut it = parse_item(i, l, player);
+                it.full = fulls.get(&it.id).copied();
+                it
+            })
             .collect(),
     )
 }
@@ -262,11 +331,11 @@ fn text_of(v: Option<&Value>) -> String {
     }
 }
 
-fn player(index: usize, p: &[Prop]) -> Player {
+fn player(index: usize, p: &[Prop], fulls: &Fulls) -> Player {
     let stats_p = get_short(p, "Stats").and_then(props_of).unwrap_or(&[]);
     let skills_p = get_short(p, "Skills").and_then(props_of).unwrap_or(&[]);
     let talents_p = get_short(p, "Talents").and_then(props_of).unwrap_or(&[]);
-    let inventory = get_short(p, "EQ_Data").and_then(|v| items_of(v, true)).unwrap_or_default();
+    let inventory = get_short(p, "EQ_Data").and_then(|v| items_of(v, true, fulls)).unwrap_or_default();
     let coins = inventory.iter().filter(|i| i.id == "Coin").map(|i| i.count).sum::<i64>() as f64 / unit_of("Coin") as f64;
     let skills = SKILLS
         .iter()
@@ -316,7 +385,11 @@ fn player(index: usize, p: &[Prop]) -> Player {
 }
 
 pub fn players(g: &Gvas) -> Vec<Player> {
-    player_list(g).into_iter().enumerate().map(|(i, p)| player(i, p)).collect()
+    players_with(g, &fulls(g))
+}
+
+pub fn players_with(g: &Gvas, fulls: &Fulls) -> Vec<Player> {
+    player_list(g).into_iter().enumerate().map(|(i, p)| player(i, p, fulls)).collect()
 }
 
 fn count_of(g: &Gvas, key: &str) -> usize {
@@ -327,6 +400,10 @@ fn count_of(g: &Gvas, key: &str) -> usize {
 }
 
 pub fn village(g: &Gvas) -> Village {
+    village_with(g, &fulls(g))
+}
+
+pub fn village_with(g: &Gvas, fulls: &Fulls) -> Village {
     let top = &g.props;
     let technology = get_short(top, "Technology")
         .and_then(props_of)
@@ -369,8 +446,8 @@ pub fn village(g: &Gvas) -> Village {
         villagers: count_of(g, "NPCs"),
         buildings: count_of(g, "Buildings"),
         animals: count_of(g, "Animals"),
-        resource_storage: get_short(top, RESOURCE_STORAGE).and_then(|v| items_of(v, false)),
-        food_storage: get_short(top, FOOD_STORAGE).and_then(|v| items_of(v, false)),
+        resource_storage: get_short(top, RESOURCE_STORAGE).and_then(|v| items_of(v, false, fulls)),
+        food_storage: get_short(top, FOOD_STORAGE).and_then(|v| items_of(v, false, fulls)),
     }
 }
 
@@ -495,52 +572,37 @@ pub fn condition_field(player: bool) -> usize {
     if player { 9 } else { 6 }
 }
 
-/// A new line for `id`: copies the fields of an existing line of the same kind with that id when
-/// there is one (so tools keep their slot layout), otherwise the game's default for a fresh stack.
+/// A new line for `id`, owned by you (owner 0). Copies the fields of an existing line of the same
+/// kind with that id, preferring one you already own, then sets ownership to yours, clears the
+/// equipped flag and quick slot, and sets the condition to a new item's.
 pub fn new_line(g: &Gvas, id: &str, count: i64, player: bool) -> String {
     let want = if player { 11 } else { 8 };
-    let mut found: Option<String> = None;
-    fn walk(props: &[Prop], id: &str, want: usize, found: &mut Option<String>) {
-        for p in props {
-            if found.is_some() {
-                return;
-            }
-            if let Some(list) = string_list(&p.value) {
-                for l in list {
-                    let t: Vec<&str> = l.split(' ').collect();
-                    if t.len() == want && t[0] == id {
-                        *found = Some(l.to_string());
-                        return;
-                    }
-                }
-            }
-            match &p.value {
-                Value::Struct(Body::Props(c)) => walk(c, id, want, found),
-                Value::Array { items, .. } => {
-                    for it in items {
-                        if let Value::Struct(Body::Props(c)) = it {
-                            walk(c, id, want, found);
-                        }
-                    }
-                }
-                _ => {}
-            }
+    let (mut own, mut other): (Option<String>, Option<String>) = (None, None);
+    each_item_line(&g.props, &mut |l| {
+        let Some(t) = item_tokens(l) else { return };
+        if t.len() != want || t[0] != id {
+            return;
         }
-    }
-    walk(&g.props, id, want, &mut found);
-    let base = match found {
-        Some(l) => {
-            let mut t: Vec<String> = l.split(' ').map(str::to_string).collect();
-            if player {
-                t[3] = "0".into(); // not equipped
-                t[5] = "-1".into(); // no quick slot
-            }
-            t.join(" ")
+        if t[owner_field(player)] == "0" {
+            own.get_or_insert_with(|| l.to_string());
+        } else {
+            other.get_or_insert_with(|| l.to_string());
         }
+    });
+    let mut line = match own.or(other) {
+        Some(l) => l,
         None if player => format!("{id} 1 0 0 0 -1 1000 1000 0 1000 0"),
         None => format!("{id} 1 0 1000 1000 0 1000 0"),
     };
-    with_field(&base, 1, count)
+    if player {
+        line = with_field(&line, 3, 0); // not equipped
+        line = with_field(&line, 5, -1); // no quick slot
+    }
+    line = with_field(&line, owner_field(player), 0);
+    if let Some(full) = fulls(g).get(id) {
+        line = with_field(&line, condition_field(player), *full);
+    }
+    with_field(&line, 1, count)
 }
 
 pub fn text_value(v: &Value) -> Option<&Text> {

@@ -18,7 +18,18 @@ function items(lines: string[], player: boolean): Item[] {
     const t = l.split(' ');
     const c = Number(t[player ? 9 : 6]);
     const unit = t[0] === 'Coin' ? 10 : 1;
-    return { index, id: t[0], count: Number(t[1]), unit, condition: Number.isFinite(c) ? c : null, equipped: player && t[3] === '1', line: l };
+    const FULL: Record<string, number> = { Shirt_A: 1000, SimpleShoes: 200, Pants: 500, IronAxe: 1500, Bow: 1000, StoneArrow: 30, DriedMeat: 600, Firewood: 1000 };
+    return {
+      index,
+      id: t[0],
+      count: Number(t[1]),
+      unit,
+      condition: Number.isFinite(c) ? c : null,
+      full: FULL[t[0]] ?? null,
+      owner: Number(t[player ? 10 : 7]) || 0,
+      equipped: player && t[3] === '1',
+      line: l
+    };
   });
 }
 
@@ -86,6 +97,7 @@ let doc: Doc = {
         line('DriedMeat', 21, 600),
         line('Potion_Heal1', 3),
         line('Stick', 258),
+        line('BronzeAxe', 1, 5000).replace(/ 0$/, ' 3'),
         line('Straw', 156)
       ]
     },
@@ -253,6 +265,11 @@ export async function handle(cmd: string, a: Record<string, any>): Promise<unkno
           if (a.count) l[a.index] = setField(l[a.index], 1, a.count);
           if (a.condition !== null && a.condition !== undefined) l[a.index] = setField(l[a.index], a.list.kind === 'player' ? 9 : 6, a.condition);
         }
+      });
+    case 'clear_stolen':
+      return change(`${who(a.list)}: stolen items made yours`, undefined, (d) => {
+        const l = listOf(d, a.list);
+        for (let i = 0; i < l.length; i++) l[i] = l[i].replace(/ -?\d+$/, ' 0');
       });
     case 'repair_all':
       return change(`${who(a.list)}: repaired all`, undefined, (d) => {

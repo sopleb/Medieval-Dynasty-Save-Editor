@@ -201,6 +201,7 @@ impl Session {
 
     pub fn view(&self) -> SaveView {
         let g = &self.gvas;
+        let fulls = model::fulls(g);
         SaveView {
             path: self.path.to_string_lossy().into_owned(),
             file: self.file.clone(),
@@ -209,8 +210,8 @@ impl Session {
             multiplayer: matches!(gvas::find_short(&g.props, "IsMultiSave").map(|p| &p.value), Some(Value::Bool(true))),
             saved_at: mtime_ms(&self.path),
             revision: self.revision,
-            players: model::players(g),
-            village: model::village(g),
+            players: model::players_with(g, &fulls),
+            village: model::village_with(g, &fulls),
             known_items: model::known_item_ids(g),
             changes: self.undo.iter().map(|e| e.label.clone()).collect(),
             can_undo: !self.undo.is_empty(),
@@ -388,9 +389,9 @@ impl Session {
             what.push(format!("×{}", model::amount(&id, c)));
         }
         if let Some(q) = condition {
-            let q = q.clamp(0, 1000);
+            let q = q.clamp(0, 1_000_000);
             next = model::with_field(&next, model::condition_field(player), q);
-            what.push(format!("condition {}%", q / 10));
+            what.push(format!("condition {q}"));
         }
         lines[index] = next;
         self.write_list(
@@ -417,9 +418,10 @@ impl Session {
         let player = key.is_player();
         let (path, mut lines) = self.list(key)?;
         let whose = key.describe(&self.gvas);
+        // Only stack onto a stack that is already yours, or the new items would count as stolen.
         let existing = lines.iter().position(|l| {
             let it = model::parse_item(0, l, player);
-            it.id == id && !it.equipped
+            it.id == id && !it.equipped && it.owner == 0
         });
         match existing {
             Some(i) => {
@@ -436,16 +438,20 @@ impl Session {
         )
     }
 
-    /// Sets every stack's condition to 100%. Returns how many stacks changed.
+    /// Sets every stack whose new condition is known (from other villages' stock) to exactly that.
+    /// Returns how many stacks changed.
     pub fn repair_all(&mut self, key: ListKey) -> Result<usize> {
         let player = key.is_player();
         let (path, mut lines) = self.list(key)?;
+        let fulls = model::fulls(&self.gvas);
         let at = model::condition_field(player);
         let mut n = 0;
         for l in lines.iter_mut() {
             let it = model::parse_item(0, l, player);
-            if it.condition.is_some_and(|c| c < 1000) {
-                *l = model::with_field(l, at, 1000);
+            if let (Some(c), Some(full)) = (it.condition, fulls.get(&it.id))
+                && c != *full
+            {
+                *l = model::with_field(l, at, *full);
                 n += 1;
             }
         }
@@ -457,6 +463,31 @@ impl Session {
             path,
             lines,
             format!("{whose}: repaired {n} item{}", if n == 1 { "" } else { "s" }),
+            None,
+        )?;
+        Ok(n)
+    }
+
+    /// Makes every stack yours (owner 0), so none shows as stolen. Returns how many changed.
+    pub fn clear_stolen(&mut self, key: ListKey) -> Result<usize> {
+        let player = key.is_player();
+        let (path, mut lines) = self.list(key)?;
+        let at = model::owner_field(player);
+        let mut n = 0;
+        for l in lines.iter_mut() {
+            if model::parse_item(0, l, player).owner != 0 {
+                *l = model::with_field(l, at, 0);
+                n += 1;
+            }
+        }
+        if n == 0 {
+            return Ok(0);
+        }
+        let whose = key.describe(&self.gvas);
+        self.write_list(
+            path,
+            lines,
+            format!("{whose}: {n} stolen item{} made yours", if n == 1 { "" } else { "s" }),
             None,
         )?;
         Ok(n)
@@ -670,8 +701,10 @@ mod tests {
         let before_coins = v.players[0].coins;
 
         s.set_coins(0, 1234.5).unwrap();
-        s.set_skill(0, "E", "level", 9.0).unwrap();
-        s.set_skill(0, "E", "level", 10.0).unwrap(); // merges
+        // Two steps that merge into one edit, ending on a level the save doesn't already have.
+        let lv = if v.players[0].skills[0].level >= 5 { 2 } else { 7 };
+        s.set_skill(0, "E", "level", (lv + 1) as f64).unwrap();
+        s.set_skill(0, "E", "level", lv as f64).unwrap();
         s.set_stat(1, "Health", 1.0).unwrap();
         s.set_reputation(99999).unwrap();
         s.set_technology(0, 500000).unwrap();
@@ -685,7 +718,7 @@ mod tests {
             v.players[0].inventory.iter().any(|i| i.line.starts_with("Coin 12345 ")),
             "stored in tenths"
         );
-        assert_eq!(v.players[0].skills[0].level, 10);
+        assert_eq!(v.players[0].skills[0].level, lv);
         assert_eq!(v.village.reputation, Some(99999));
 
         // The edited tree writes, reparses and keeps the edits; everything else is untouched.
@@ -734,16 +767,58 @@ mod tests {
     const PLAYERS_LABEL: &str = model::PLAYERS;
 
     #[test]
+    fn added_items_are_yours_and_new() {
+        let Some((p, bytes)) = sample() else { return };
+        let mut s = Session::from_bytes(&p, bytes).unwrap();
+        let fulls = model::fulls(&s.gvas);
+        // Something only other villages hold, so the template comes from a foreign line.
+        let foreign = fulls
+            .keys()
+            .find(|id| !s.view().players[0].inventory.iter().any(|i| &i.id == *id))
+            .unwrap()
+            .clone();
+        s.add_item(ListKey::Player { index: 0 }, &foreign, 3).unwrap();
+        let v = s.view();
+        let it = v.players[0].inventory.iter().find(|i| i.id == foreign).unwrap();
+        assert_eq!(it.owner, 0, "{}", it.line);
+        assert_eq!(it.condition, fulls.get(&foreign).copied());
+        assert!(!it.equipped);
+        s.add_item(ListKey::Resources, &foreign, 2).unwrap();
+        let st = s.view().village.resource_storage.unwrap();
+        assert_eq!(st.iter().find(|i| i.id == foreign).unwrap().owner, 0);
+    }
+
+    #[test]
+    fn clear_stolen_makes_items_yours() {
+        let Some((p, bytes)) = sample() else { return };
+        let mut s = Session::from_bytes(&p, bytes).unwrap();
+        let key = ListKey::Player { index: 0 };
+        let path = key.path(&s.gvas).unwrap();
+        // Mark one stack as another village's, then clear it.
+        let Some(Value::Array { items, .. }) = s.gvas.get(&path) else {
+            panic!()
+        };
+        let Value::Str(f) = &items[0] else { panic!() };
+        let stolen = model::with_field(&f.s, 10, 3);
+        s.edit_item(key, 0, None, None, Some(stolen)).unwrap();
+        assert_eq!(s.view().players[0].inventory[0].owner, 3);
+        assert!(s.clear_stolen(key).unwrap() >= 1);
+        assert!(s.view().players[0].inventory.iter().all(|i| i.owner == 0));
+    }
+
+    #[test]
     fn repair_all_sets_full_condition() {
         let Some((p, bytes)) = sample() else { return };
         let mut s = Session::from_bytes(&p, bytes).unwrap();
         let key = ListKey::Player { index: 0 };
-        let n = s.repair_all(key).unwrap();
-        assert!(n > 0);
-        let inv = &s.view().players[0].inventory;
-        assert!(inv.iter().all(|i| i.condition.is_none_or(|c| c == 1000)));
+        s.repair_all(key).unwrap();
+        let v = s.view();
+        let inv = &v.players[0].inventory;
+        assert!(
+            inv.iter().all(|i| i.full.is_none() || i.condition == i.full),
+            "every known item is at its new value"
+        );
         assert_eq!(s.repair_all(key).unwrap(), 0, "nothing left to repair");
-        assert_eq!(s.view().changes.len(), 1);
     }
 
     #[test]

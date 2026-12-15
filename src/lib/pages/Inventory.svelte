@@ -17,7 +17,7 @@
     list={{ kind: 'player', index: p.index }}
     title={`${p.name || 'Player'}'s pack`}
     repair
-    hint="Adding an item stacks it onto an existing stack of the same kind. Condition is durability for tools and clothes."
+    hint="Added items are yours and new. Condition is shown against a new one's, taken from other villages' stock; for food and arrows it is a fixed value, not wear."
   />
 </div>
 

@@ -23,14 +23,19 @@
     return items.filter((i) => i.id.toLowerCase().includes(q) || pretty(i.id).toLowerCase().includes(q));
   });
   const known = $derived(new Set(app.view?.knownItems ?? []));
-  const worn = $derived(items.filter((i) => i.condition !== null && i.condition < 1000).length);
+  const worn = $derived(items.filter((i) => i.full !== null && i.condition !== i.full).length);
+  const stolen = $derived(items.filter((i) => i.owner !== 0).length);
   /** What the game shows: coins are stored in tenths. */
   const shownCount = (i: Item) => i.count / i.unit;
   const addUnit = $derived(unitOf(addId));
 
   async function repairAll() {
     const n = worn;
-    if (await app.edit(() => api.repairAll(list))) app.toast(`Repaired ${n} item${n === 1 ? '' : 's'} to 100%.`, 'ok');
+    if (await app.edit(() => api.repairAll(list))) app.toast(`Set ${n} item${n === 1 ? '' : 's'} to a new one's condition.`, 'ok');
+  }
+  async function clearStolen() {
+    const n = stolen;
+    if (await app.edit(() => api.clearStolen(list))) app.toast(`${n} stolen item${n === 1 ? ' is' : 's are'} now yours.`, 'ok');
   }
   const addKnown = $derived(addId.trim() === '' || known.has(addId.trim()));
 
@@ -70,9 +75,14 @@
        <span class="mono cnt">{items.length} stack{items.length === 1 ? '' : 's'}</span>
     </div>
     {#if repair}
-      <button class="btn sm" disabled={worn === 0} onclick={repairAll} title="Set every item's condition to 100%">
-        Repair all{worn ? ` · ${worn}` : ''}
-      </button>
+      <div class="tacts">
+        <button class="btn sm" disabled={stolen === 0} onclick={clearStolen} title="Make every stack here yours, so none shows as stolen">
+          Clear stolen{stolen ? ` · ${stolen}` : ''}
+        </button>
+        <button class="btn sm" disabled={worn === 0} onclick={repairAll} title="Set every item to the condition a new one has">
+          Repair all{worn ? ` · ${worn}` : ''}
+        </button>
+      </div>
     {/if}
     <input class="input flt" type="search" placeholder="Filter" aria-label="Filter {title}" bind:value={filter} spellcheck="false" />
   </div>
@@ -119,6 +129,7 @@
                 <span class="nm">{pretty(i.id)}</span>
                 <span class="mono id">{i.id}</span>
                 {#if i.equipped}<span class="tag mono">in use</span>{/if}
+                {#if i.owner !== 0}<span class="tag stolen mono" title="Owned by another village (owner {i.owner})">stolen</span>{/if}
               </td>
               <td class="r">
                 <NumField
@@ -133,17 +144,18 @@
               </td>
               <td class="r">
                 {#if i.condition !== null}
-                  <span class="cond">
+                  <span class="cond" class:off={i.full !== null && i.condition !== i.full}>
                     <NumField
-                      label="{pretty(i.id)} condition percent"
-                      value={i.condition / 10}
+                      label="{pretty(i.id)} condition"
+                      value={i.condition}
                       min={0}
-                      max={100}
-                      decimals={1}
-                      width="76px"
-                      oncommit={(v) => app.edit(() => api.editItem(list, i.index, { condition: Math.round(v * 10) }))}
+                      max={1_000_000}
+                      width="84px"
+                      oncommit={(v) => app.edit(() => api.editItem(list, i.index, { condition: v }))}
                     />
-                    <span class="mono pc">%</span>
+                    <span class="mono pc" title={i.full === null ? 'No new one of these in other villages to compare with' : 'A new one has this'}
+                      >/ {i.full ?? '?'}</span
+                    >
                   </span>
                 {/if}
               </td>
@@ -199,8 +211,16 @@
     gap: 16px;
     padding: 18px 20px 10px;
   }
-  .top > .btn {
+  .tacts {
     margin-left: auto;
+    display: flex;
+    gap: 6px;
+  }
+  .tag.stolen {
+    color: var(--bad);
+  }
+  .cond.off .pc {
+    color: var(--accent);
   }
   .tl {
     display: flex;
@@ -288,6 +308,8 @@
   }
   .pc {
     color: var(--ink-3);
+    min-width: 7ch;
+    text-align: left;
   }
   .acts {
     white-space: nowrap;

@@ -53,6 +53,7 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>, app_data: Option<PathBuf>) -
             commands::edit_item,
             commands::add_item,
             commands::repair_all,
+            commands::clear_stolen,
             commands::remove_item,
             commands::set_reputation,
             commands::set_technology,

@@ -144,7 +144,17 @@ pub async fn edit_item(
 pub async fn repair_all(state: St<'_>, list: ListKey) -> Result<SaveView> {
     edit(&state, |s| {
         if s.repair_all(list)? == 0 {
-            return Err("Everything is already at 100%.".into());
+            return Err("Everything with a known new condition is already at it.".into());
+        }
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub async fn clear_stolen(state: St<'_>, list: ListKey) -> Result<SaveView> {
+    edit(&state, |s| {
+        if s.clear_stolen(list)? == 0 {
+            return Err("Nothing here is marked stolen.".into());
         }
         Ok(())
     })

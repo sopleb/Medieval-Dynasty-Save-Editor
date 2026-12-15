@@ -49,8 +49,12 @@ export interface Item {
   count: number;
   /** Stored units per item: 10 for coins (kept in tenths), else 1. */
   unit: number;
-  /** 0–1000 */
+  /** Durability for tools and clothes; a fixed per-type value for food and arrows. */
   condition: number | null;
+  /** A new one's condition (from other villages' stock in this save), if known. */
+  full: number | null;
+  /** 0 is yours; anything else belongs to another village and shows as stolen. */
+  owner: number;
   equipped: boolean;
   line: string;
 }

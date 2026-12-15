@@ -67,13 +67,20 @@ Player inventory (`EQ_Data`), 11 space-separated fields:
 
 ```
 Bow 1 0 1 0 4 1000 1000 0 809 0
-id  count ? inUse ? quickSlot ? ? ? condition ?
+id  count ? inUse ? quickSlot ? ? ? condition owner
 ```
 
 Storage lines have 8: the player line without fields 3–5 (`inUse`, the unknown after it, `quickSlot`).
 
-`condition` (0–1000) is durability for tools and clothes. Food lines vary fields 7 and 9 as they spoil;
-their exact meaning is *unverified*.
+**owner** (last field, `E_Ownership`): `0` is yours, meaning the player, village storage and your buildings.
+Other villages' and NPCs' stock uses `3` to `7`, which looks like one value per village. An item in your
+inventory with a non-zero owner shows as stolen (red) in game. Confirmed in game.
+
+**condition** is not a percentage. For tools and clothes it is durability, and a new item's value varies by
+type (Pickaxe 8000, BronzeAxe 5000, CopperHoe 1280, Pants 500, SimpleShoes 200). For food and arrows it is a
+fixed per-type value (Meat 100, DriedMeat 600, StoneArrow 30, CopperArrow 50), not wear. The save holds no
+maximum. Reeve takes a new item's value as the highest condition on that id in stock owned by other
+villages, which is unworn. Food lines also vary field 7 as they spoil (*unverified*).
 
 Coins are an ordinary `Coin` stack, but the count is in **tenths**: `Coin 6890` is 689.0 coins in game
 (confirmed in game). Other items count whole units.

@@ -77,8 +77,7 @@
     </dl>
     {#if app.view?.multiplayer}
       <p class="note">
-        In a multiplayer world the host's save keeps every player's character. Edit the host's save with the game closed on the
-        host's computer.
+        In a multiplayer world the host's save keeps every player's character. Edit the host's save, on the host's computer.
       </p>
     {/if}
   </section>
