@@ -65,6 +65,12 @@ pub async fn app_status(state: St<'_>) -> Result<AppStatus> {
     })
 }
 
+/// Every item the game defines, from the bundled item table.
+#[tauri::command]
+pub fn item_catalog() -> &'static [crate::data::CatalogItem] {
+    &crate::data::catalog().items
+}
+
 #[tauri::command]
 pub async fn list_saves() -> Result<Vec<SaveSlot>> {
     Ok(discovery::list_saves())

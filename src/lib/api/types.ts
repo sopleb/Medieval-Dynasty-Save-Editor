@@ -45,6 +45,11 @@ export interface Skill {
 export interface Item {
   index: number;
   id: string;
+  /** English name from the item table, or the id spelled out. */
+  name: string;
+  category: string | null;
+  /** Condition is durability (tools, clothes) rather than a fixed per-type value. */
+  durability: boolean;
   /** As stored; the game shows count / unit. */
   count: number;
   /** Stored units per item: 10 for coins (kept in tenths), else 1. */
@@ -57,6 +62,20 @@ export interface Item {
   owner: number;
   equipped: boolean;
   line: string;
+}
+
+/** One row of the bundled item table. */
+export interface CatalogItem {
+  id: string;
+  name: string;
+  category: string;
+  subCategory: string;
+  weight: number;
+  price: number;
+  dlc: string;
+  full: number | null;
+  durability: boolean;
+  freshness: boolean;
 }
 
 export interface Player {

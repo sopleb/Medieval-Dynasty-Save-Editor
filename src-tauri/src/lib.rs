@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod data;
 pub mod discovery;
 pub mod gvas;
 pub mod model;
@@ -39,6 +40,7 @@ pub fn app_builder<R: Runtime>(builder: Builder<R>, app_data: Option<PathBuf>) -
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_status,
+            commands::item_catalog,
             commands::list_saves,
             commands::describe_save,
             commands::open_save,

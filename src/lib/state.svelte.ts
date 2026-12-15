@@ -1,7 +1,7 @@
 // Central application state. Every command result flows through here.
 
 import { api, onWatch } from './api/client';
-import type { AppStatus, BackupEntry, SaveSlot, SaveView, WatchEvent } from './api/types';
+import type { AppStatus, BackupEntry, CatalogItem, SaveSlot, SaveView, WatchEvent } from './api/types';
 
 export type PageId = 'saves' | 'character' | 'skills' | 'inventory' | 'village' | 'storage' | 'rules' | 'values' | 'save';
 export type Group = 'WORLD' | 'PLAYER' | 'VILLAGE' | 'DATA' | 'WRITE';
@@ -38,6 +38,9 @@ let toastSeq = 0;
 class AppState {
   status = $state<AppStatus | null>(null);
   saves = $state.raw<SaveSlot[]>([]);
+  /** Every item the game defines (bundled table). */
+  catalog = $state.raw<CatalogItem[]>([]);
+  catalogById = $derived(new Map(this.catalog.map((c) => [c.id, c])));
   savesLoaded = $state(false);
   savesError = $state<string | null>(null);
   view = $state.raw<SaveView | null>(null);
@@ -56,7 +59,7 @@ class AppState {
 
   async boot() {
     try {
-      this.status = await api.appStatus();
+      [this.status, this.catalog] = await Promise.all([api.appStatus(), api.itemCatalog()]);
     } catch (e) {
       this.toast(msg(e));
     }

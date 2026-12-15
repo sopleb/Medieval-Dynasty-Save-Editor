@@ -52,6 +52,17 @@ pnpm tauri build        # release bundle
 Or with make: `make` builds `dist/reeve`, `make bundle` also copies this OS's installers into `dist/`,
 `make test`, `make dev`, `make clean`.
 
+## Item table
+
+`src-tauri/data/items.json` (619 items: id, English name, category, weight, price, DLC, new condition) is
+generated from an item export (`items.csv` + `items_full.json`) by:
+
+```sh
+python3 -I tools/import-items.py ../medieval-dynasty-item-ids
+```
+
+Rerun it after a game update that adds items.
+
 ## Layout
 
 | Path | What |

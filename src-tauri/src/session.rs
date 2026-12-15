@@ -382,7 +382,7 @@ impl Session {
         if let Some(c) = count {
             if c <= 0 {
                 lines.remove(index);
-                return self.write_list(path, lines, format!("{whose}: removed {}", pretty(&id)), None);
+                return self.write_list(path, lines, format!("{whose}: removed {}", crate::data::display_name(&id)), None);
             }
             let c = c.min(1_000_000_000);
             next = model::with_field(&next, 1, c);
@@ -397,7 +397,7 @@ impl Session {
         self.write_list(
             path,
             lines,
-            format!("{whose}: {} {}", pretty(&id), what.join(", ")),
+            format!("{whose}: {} {}", crate::data::display_name(&id), what.join(", ")),
             Some(format!("item.{key:?}.{index}")),
         )
     }
@@ -433,7 +433,7 @@ impl Session {
         self.write_list(
             path,
             lines,
-            format!("{whose}: added {} {}", model::amount(id, count), pretty(id)),
+            format!("{whose}: added {} {}", model::amount(id, count), crate::data::display_name(id)),
             None,
         )
     }

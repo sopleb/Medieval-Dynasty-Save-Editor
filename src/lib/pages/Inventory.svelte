@@ -17,7 +17,7 @@
     list={{ kind: 'player', index: p.index }}
     title={`${p.name || 'Player'}'s pack`}
     repair
-    hint="Added items are yours and new. Condition is shown against a new one's, taken from other villages' stock; for food and arrows it is a fixed value, not wear."
+    hint="Type an item id or its English name; added items are yours and new. Condition is shown against a new one's from the game's item table. For food and arrows it is a fixed value, not wear."
   />
 </div>
 

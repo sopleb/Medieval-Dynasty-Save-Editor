@@ -5,9 +5,40 @@
 //  ships. It holds one made-up village with undo/redo and a pending-changes list.
 // ============================================================================
 
-import type { AppStatus, BackupEntry, Hit, Item, ListKey, Player, SaveResult, SaveSlot, SaveView, Seg, TreeNode } from './types';
+import type { AppStatus, BackupEntry, CatalogItem, Hit, Item, ListKey, Player, SaveResult, SaveSlot, SaveView, Seg, TreeNode } from './types';
 
 const now = Date.now();
+
+const cat = (id: string, name: string, category: string, full: number | null, durability = false, dlc = 'NONE'): CatalogItem => ({
+  id,
+  name,
+  category,
+  subCategory: 'None',
+  weight: 1,
+  price: 1,
+  dlc,
+  full,
+  durability,
+  freshness: category === 'Consumable'
+});
+const CATALOG: CatalogItem[] = [
+  cat('Shirt_A', 'Linen Shirt', 'Clothes', 1000, true),
+  cat('SimpleShoes', 'Simple Shoes', 'Clothes', 200, true),
+  cat('Pants', 'Linen Pants', 'Clothes', 500, true),
+  cat('IronAxe', 'Iron Axe', 'Tools', 1500, true),
+  cat('BronzeAxe', 'Bronze Axe', 'Tools', 5000, true),
+  cat('Bow', 'Bow', 'Tools', 1000, true),
+  cat('StoneArrow', 'Stone Arrow', 'Tools', 30),
+  cat('Coin', 'Coin', 'Misc', 1000),
+  cat('Firewood', 'Firewood', 'Crafting', 1000),
+  cat('DriedMeat', 'Dried Meat', 'Consumable', 600),
+  cat('Potion_Heal1', 'Healing Potion', 'Consumable', 1000),
+  cat('Stick', 'Stick', 'Crafting', 1000),
+  cat('Straw', 'Straw', 'Crafting', 1000),
+  cat('Rock', 'Stone', 'Crafting', 1000),
+  cat('Plank', 'Plank', 'Crafting', 1000),
+  cat('HunterCrossbow', 'Hunter Crossbow', 'Tools', 2000, true, 'Hunter')
+];
 const PATH = '/home/you/.steam/steam/steamapps/compatdata/1129580/pfx/drive_c/users/steamuser/AppData/Local/Medieval_Dynasty/Saved/SaveGames/Save001.sav';
 
 const line = (id: string, n: number, cond = 1000, eq = 0, slot = -1) => `${id} ${n} 0 ${eq} 0 ${slot} 1000 1000 0 ${cond} 0`;
@@ -22,6 +53,9 @@ function items(lines: string[], player: boolean): Item[] {
     return {
       index,
       id: t[0],
+      name: CATALOG.find((c) => c.id === t[0])?.name ?? t[0],
+      category: CATALOG.find((c) => c.id === t[0])?.category ?? null,
+      durability: !!CATALOG.find((c) => c.id === t[0])?.durability,
       count: Number(t[1]),
       unit,
       condition: Number.isFinite(c) ? c : null,
@@ -225,6 +259,8 @@ export async function handle(cmd: string, a: Record<string, any>): Promise<unkno
   switch (cmd) {
     case 'app_status':
       return { version: '0.1.0-dev', gameRunning: false, backupDir: '/home/you/.local/share/com.sopleb.reeve/backups', saveDirs: [PATH] } satisfies AppStatus;
+    case 'item_catalog':
+      return CATALOG;
     case 'list_saves':
       return [
         { path: PATH, file: 'Save001.sav', source: 'proton', folder: '', saveName: 'Hollowmere', multiplayer: true, players: doc.players.map((p) => p.name), year: doc.time.year, day: doc.time.day, reputation: doc.reputation, gameVersion: '2.7.0.5', modified: now - 3600_000, size: 4_245_638, error: null },

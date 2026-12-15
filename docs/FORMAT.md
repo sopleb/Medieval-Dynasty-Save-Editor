@@ -78,9 +78,10 @@ inventory with a non-zero owner shows as stolen (red) in game. Confirmed in game
 
 **condition** is not a percentage. For tools and clothes it is durability, and a new item's value varies by
 type (Pickaxe 8000, BronzeAxe 5000, CopperHoe 1280, Pants 500, SimpleShoes 200). For food and arrows it is a
-fixed per-type value (Meat 100, DriedMeat 600, StoneArrow 30, CopperArrow 50), not wear. The save holds no
-maximum. Reeve takes a new item's value as the highest condition on that id in stock owned by other
-villages, which is unworn. Food lines also vary field 7 as they spoil (*unverified*).
+fixed per-type value (Meat 100, DriedMeat 600, StoneArrow 30, CopperArrow 50), not wear. A new item's
+value is the item table's `Stats.HP` x 10 (`DT_ListOfItems`; verified for every item checked against a
+save). `Settings.UseCondition` marks items whose condition is durability. For ids the bundled table lacks,
+Reeve falls back to the highest condition on that id in other villages' stock, which is unworn. Food lines also vary field 7 as they spoil (*unverified*).
 
 Coins are an ordinary `Coin` stack, but the count is in **tenths**: `Coin 6890` is 689.0 coins in game
 (confirmed in game). Other items count whole units.

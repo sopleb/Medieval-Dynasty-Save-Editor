@@ -5,6 +5,7 @@
   import { api } from '$lib/api/client';
   import NumField from './NumField.svelte';
   import { pretty, unitOf } from '$lib/util';
+  import type { CatalogItem } from '$lib/api/types';
   import type { Item, ListKey } from '$lib/api/types';
 
   let { items, list, title, hint, repair = false }: { items: Item[]; list: ListKey; title: string; hint?: string; repair?: boolean } = $props();
@@ -20,9 +21,27 @@
   const shown = $derived.by(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return items;
-    return items.filter((i) => i.id.toLowerCase().includes(q) || pretty(i.id).toLowerCase().includes(q));
+    return items.filter((i) => i.id.toLowerCase().includes(q) || i.name.toLowerCase().includes(q));
   });
-  const known = $derived(new Set(app.view?.knownItems ?? []));
+  const inSave = $derived(new Set(app.view?.knownItems ?? []));
+  /** Items to offer: the game's whole table, plus ids only this save has. */
+  const choices = $derived.by(() => {
+    const out: CatalogItem[] = [...app.catalog];
+    for (const id of app.view?.knownItems ?? [])
+      if (!app.catalogById.has(id))
+        out.push({ id, name: pretty(id), category: '', subCategory: '', weight: 0, price: 0, dlc: '', full: null, durability: false, freshness: false });
+    return out;
+  });
+  /** What was typed, as an id: an id as is, or the id of an exact (case-insensitive) English name. */
+  function resolve(text: string) {
+    const t = text.trim();
+    if (app.catalogById.has(t) || inSave.has(t)) return t;
+    const byName = app.catalog.find((c) => c.name.toLowerCase() === t.toLowerCase());
+    return byName ? byName.id : t;
+  }
+  const addItem = $derived(app.catalogById.get(resolve(addId)));
+  const addKnown = $derived(addId.trim() === '' || !!addItem || inSave.has(resolve(addId)));
+  const nameOf = (id: string) => app.catalogById.get(id)?.name || pretty(id);
   const worn = $derived(items.filter((i) => i.full !== null && i.condition !== i.full).length);
   const stolen = $derived(items.filter((i) => i.owner !== 0).length);
   /** What the game shows: coins are stored in tenths. */
@@ -37,15 +56,14 @@
     const n = stolen;
     if (await app.edit(() => api.clearStolen(list))) app.toast(`${n} stolen item${n === 1 ? ' is' : 's are'} now yours.`, 'ok');
   }
-  const addKnown = $derived(addId.trim() === '' || known.has(addId.trim()));
 
   async function add(e: SubmitEvent) {
     e.preventDefault();
-    const id = addId.trim();
+    const id = resolve(addId);
     if (!id) return;
     const raw = Math.max(1, Math.round(addCount * unitOf(id)));
     if (await app.edit(() => api.addItem(list, id, raw))) {
-      app.toast(`Added ${addCount} ${pretty(id)}.`, 'ok');
+      app.toast(`Added ${addCount} ${nameOf(id)}.`, 'ok');
       addId = '';
       addCount = 1;
     }
@@ -92,14 +110,14 @@
     <input
       class="input aid"
       list="{uid}-ids"
-      placeholder="Item id, e.g. Plank"
+      placeholder="Item id or name, e.g. Plank"
       aria-label="Item id to add"
       bind:value={addId}
       spellcheck="false"
       autocomplete="off"
     />
     <datalist id="{uid}-ids">
-      {#each app.view?.knownItems ?? [] as id}<option value={id}>{pretty(id)}</option>{/each}
+      {#each choices as c (c.id)}<option value={c.id}>{c.name || c.id}{c.category ? ` · ${c.category}` : ''}{c.dlc && c.dlc !== 'NONE' ? ` · ${c.dlc} DLC` : ''}</option>{/each}
     </datalist>
     <NumField
       label="How many to add"
@@ -111,7 +129,8 @@
       oncommit={(v) => (addCount = v)}
     />
     <button class="btn sm primary" type="submit" disabled={!addId.trim()}>Add</button>
-    {#if !addKnown}<span class="warn">Not seen in this save. Check the id: the game may drop items it doesn't know.</span>{/if}
+    {#if addItem}<span class="mono pick">{addItem.name || addItem.id} · {addItem.category}{addItem.dlc !== 'NONE' ? ` · needs ${addItem.dlc} DLC` : ''}</span>
+    {:else if !addKnown}<span class="warn">Not a game item id. The game may drop items it doesn't know.</span>{/if}
   </form>
 
   <div class="tbl scroll">
@@ -126,14 +145,14 @@
           {#each shown as i (i.index + ':' + i.line)}
             <tr>
               <td>
-                <span class="nm">{pretty(i.id)}</span>
+                <span class="nm">{i.name}</span>
                 <span class="mono id">{i.id}</span>
                 {#if i.equipped}<span class="tag mono">in use</span>{/if}
                 {#if i.owner !== 0}<span class="tag stolen mono" title="Owned by another village (owner {i.owner})">stolen</span>{/if}
               </td>
               <td class="r">
                 <NumField
-                  label="{pretty(i.id)} count"
+                  label="{i.name} count"
                   value={shownCount(i)}
                   min={0}
                   max={1_000_000_000 / i.unit}
@@ -146,7 +165,7 @@
                 {#if i.condition !== null}
                   <span class="cond" class:off={i.full !== null && i.condition !== i.full}>
                     <NumField
-                      label="{pretty(i.id)} condition"
+                      label="{i.name} condition"
                       value={i.condition}
                       min={0}
                       max={1_000_000}
@@ -255,6 +274,9 @@
   }
   .warn {
     color: var(--warn);
+  }
+  .pick {
+    color: var(--ink-2);
   }
   .tbl {
     flex: 1;

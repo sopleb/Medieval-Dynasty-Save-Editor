@@ -3,7 +3,7 @@
 // ./mock.ts, an in-memory backend with a made-up village.
 
 import { invoke as tauriInvoke } from '@tauri-apps/api/core';
-import type { AppStatus, BackupEntry, Hit, ListKey, SaveResult, SaveSlot, SaveView, Seg, TreeNode, WatchEvent } from './types';
+import type { AppStatus, BackupEntry, CatalogItem, Hit, ListKey, SaveResult, SaveSlot, SaveView, Seg, TreeNode, WatchEvent } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -27,6 +27,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 
 export const api = {
   appStatus: () => call<AppStatus>('app_status'),
+  itemCatalog: () => call<CatalogItem[]>('item_catalog'),
   listSaves: () => call<SaveSlot[]>('list_saves'),
   openSave: (path: string) => call<SaveView>('open_save', { path }),
   getView: () => call<SaveView | null>('get_view'),

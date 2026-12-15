@@ -107,13 +107,18 @@ pub struct Stat {
 pub struct Item {
     pub index: usize,
     pub id: String,
+    /// English name from the item table, or the id spelled out.
+    pub name: String,
+    pub category: Option<String>,
+    /// Condition is durability (tools, clothes) rather than a fixed per-type value.
+    pub durability: bool,
     /// As stored; divide by `unit` for what the game shows.
     pub count: i64,
     /// Stored units per item (10 for coins, which are kept in tenths).
     pub unit: i64,
     /// Durability for tools and clothes; a fixed per-type value for food and arrows.
     pub condition: Option<i64>,
-    /// What a new one has: the highest condition seen on this id in other villages' stock.
+    /// What a new one has: the item table's value, else the highest seen in other villages' stock.
     pub full: Option<i64>,
     /// Last field. 0 is yours (player, village storage); anything else belongs to another
     /// village or NPC, and the game shows it as stolen.
@@ -232,9 +237,13 @@ pub fn parse_item(index: usize, line: &str, player: bool) -> Item {
     let num = |i: usize| t.get(i).and_then(|x| x.parse::<i64>().ok());
     let (cond_at, equipped) = if player { (9, num(3) == Some(1)) } else { (6, false) };
     let id = t.first().copied().unwrap_or("").to_string();
+    let cat = crate::data::catalog().get(&id);
     Item {
         index,
         unit: unit_of(&id),
+        name: crate::data::display_name(&id),
+        category: cat.map(|c| c.category.clone()),
+        durability: cat.is_some_and(|c| c.durability),
         id,
         count: num(1).unwrap_or(0),
         condition: num(cond_at),
@@ -287,14 +296,20 @@ fn each_item_line<'a>(props: &'a [Prop], f: &mut impl FnMut(&'a str)) {
     }
 }
 
+/// A new item's condition per id: the item table's, then (for ids it lacks) the highest seen in
+/// other villages' stock in this save.
 pub fn fulls(g: &Gvas) -> Fulls {
-    let mut out = Fulls::new();
+    let mut out: Fulls = crate::data::catalog()
+        .items
+        .iter()
+        .filter_map(|c| Some((c.id.clone(), c.full?)))
+        .collect();
     each_item_line(&g.props, &mut |l| {
         let Some(t) = item_tokens(l) else { return };
         let player = t.len() == 11;
         let owner: i64 = t[owner_field(player)].parse().unwrap_or(0);
         let cond: i64 = t[condition_field(player)].parse().unwrap_or(0);
-        if owner != 0 && cond > 0 {
+        if owner != 0 && cond > 0 && crate::data::catalog().get(t[0]).is_none_or(|c| c.full.is_none()) {
             let e = out.entry(t[0].to_string()).or_insert(cond);
             *e = (*e).max(cond);
         }
