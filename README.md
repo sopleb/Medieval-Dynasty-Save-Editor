@@ -65,6 +65,26 @@ pnpm tauri build        # release bundle
 Or with make: `make` builds `dist/reeve`, `make windows` builds `dist/reeve.exe`, `make bundle` also copies
 this OS's installers into `dist/`, `make test`, `make dev`, `make clean`.
 
+## Releasing
+
+GitHub Actions (`.github/workflows/`):
+
+- **CI** (`ci.yml`), on every push to `main` and every pull request, on Linux and Windows: Svelte type check,
+  frontend build, `cargo fmt`, clippy with warnings as errors, and the tests.
+- **Release** (`release.yml`), on a `v*` tag (or run by hand): checks that the tag, `tauri.conf.json`,
+  `Cargo.toml` and `package.json` agree, then builds the Linux (`.deb`, `.rpm`, `.AppImage`, Arch package) and
+  Windows (`.msi`, setup `.exe`) installers into a **draft** release. Review it on GitHub, then publish.
+
+To cut a release, bump the version in all three files, commit, then:
+
+```sh
+git tag v0.2.0 && git push origin main v0.2.0
+```
+
+The release job needs **Settings → Actions → General → Workflow permissions → Read and write** (or the
+default token with `contents: write`, which the workflow requests). Builds aren't code-signed, so Windows
+SmartScreen will warn on first run.
+
 ## Item table
 
 `src-tauri/data/items.json` (619 items: id, English name, category, weight, price, DLC, new condition) is
