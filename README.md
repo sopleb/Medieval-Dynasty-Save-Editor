@@ -3,6 +3,8 @@
 A desktop save editor for **Medieval Dynasty** world saves (`.sav`), single player and multiplayer,
 built with Rust, Tauri 2 and Svelte 5. Same framework and design language as Shroudwright.
 
+**Download:** Windows and Linux builds are on the [Releases page](https://github.com/sopleb/Medieval-Dynasty-Save-Editor/releases).
+
 It finds your saves on its own (Windows local app data, and the Proton prefix in every Steam library on
 Linux). You can edit, per player:
 

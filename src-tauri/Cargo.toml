@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Save editor for Medieval Dynasty"
 authors = ["sopleb <sopleb@pm.me>"]
 license = "MIT"
+repository = "https://github.com/sopleb/Medieval-Dynasty-Save-Editor"
 edition = "2024"
 
 [lib]
