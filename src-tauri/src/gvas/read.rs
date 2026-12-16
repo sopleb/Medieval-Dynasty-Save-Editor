@@ -66,7 +66,7 @@ impl<'a> R<'a> {
                 return Err(format!("string length {n} is implausible at byte {}", self.p - 4));
             }
             let b = self.raw(n * 2)?;
-            let units: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+            let units: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
             if units[n - 1] != 0 {
                 return Err(format!("wide string without terminator at byte {}", self.p - n * 2));
             }
