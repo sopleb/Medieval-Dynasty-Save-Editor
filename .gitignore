@@ -24,3 +24,8 @@ Screenshot*.png
 # local
 /.playwright-mcp
 /reeve-windows-test.txt
+
+# Planning notes stay local
+/docs/superpowers/
+/docs/plans/
+/docs/specs/
