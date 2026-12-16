@@ -1,6 +1,6 @@
 {
   "name": "reeve",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Save editor for Medieval Dynasty",
   "type": "module",
   "scripts": {
