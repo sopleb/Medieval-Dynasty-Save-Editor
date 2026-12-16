@@ -4,6 +4,7 @@ A desktop save editor for **Medieval Dynasty** world saves (`.sav`), single play
 built with Rust, Tauri 2 and Svelte 5. Same framework and design language as Shroudwright.
 
 **Download:** Windows and Linux builds are on the [Releases page](https://github.com/sopleb/Medieval-Dynasty-Save-Editor/releases).
+On Windows, pick the setup `.exe` or `.msi` to install, or `_x64_portable.exe` to run it without installing.
 
 It finds your saves on its own (Windows local app data, and the Proton prefix in every Steam library on
 Linux). You can edit, per player:
@@ -75,7 +76,7 @@ GitHub Actions (`.github/workflows/`):
   frontend build, `cargo fmt`, clippy with warnings as errors, and the tests.
 - **Release** (`release.yml`), on a `v*` tag (or run by hand): checks that the tag, `tauri.conf.json`,
   `Cargo.toml` and `package.json` agree, then builds the Linux (`.deb`, `.rpm`, `.AppImage`, Arch package) and
-  Windows (`.msi`, setup `.exe`) installers into a **draft** release. Review it on GitHub, then publish.
+  Windows (`.msi`, setup `.exe`, plus a portable `.exe`) builds into a **draft** release. Review it on GitHub, then publish.
 
 To cut a release, bump the version in all three files, commit, then:
 

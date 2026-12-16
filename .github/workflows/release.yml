@@ -110,10 +110,23 @@ jobs:
           releaseBody: |
             Save editor for Medieval Dynasty.
 
-            - **Windows:** run the `_x64-setup.exe` (or the `.msi`). Needs the WebView2 runtime, which Windows 10 and 11 already have.
+            - **Windows:** run the `_x64-setup.exe` (or the `.msi`). Or skip installing: download `_x64_portable.exe` and run it from anywhere.
+              All of them need the WebView2 runtime, which Windows 10 and 11 already have.
             - **Linux:** the `.AppImage` runs anywhere; `.deb` and `.rpm` install it system-wide.
 
             Back up your saves. Reeve also writes its own backup before every save.
           releaseDraft: true
           prerelease: false
           retryAttempts: 1
+
+      # The same reeve.exe the installers contain, as a single file that runs without installing.
+      - name: Upload the portable Windows exe
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          out="Reeve_${VERSION}_x64_portable.exe"
+          cp src-tauri/target/release/reeve.exe "$out"
+          gh release upload "v${VERSION}" "$out" --clobber -R "$GITHUB_REPOSITORY"
