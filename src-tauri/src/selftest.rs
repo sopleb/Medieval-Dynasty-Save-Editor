@@ -102,7 +102,10 @@ pub fn run(out: &Path) -> bool {
 
     r.line("");
     for s in &saves {
-        let name = format!("{} ({})", s.file, s.save_name.as_deref().unwrap_or("?"));
+        let name = match &s.save_name {
+            Some(n) => format!("{} ({n})", s.file),
+            None => s.file.clone(),
+        };
         if let Some(e) = &s.error {
             r.check(&format!("read {name}"), Err(e.clone()));
             continue;
